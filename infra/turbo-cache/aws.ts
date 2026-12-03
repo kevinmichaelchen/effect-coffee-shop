@@ -9,6 +9,8 @@ export default Alchemy.Stack(
   {
     providers: AWS.providers(),
     state: state(),
+    // Only the shell (Varlock-injected), never a stray .env file.
+    secrets: Alchemy.Secrets.ProcessEnv(),
   },
   Effect.gen(function* () {
     const bucket = yield* Artifacts;

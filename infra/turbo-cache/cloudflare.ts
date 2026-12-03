@@ -17,6 +17,8 @@ export default Alchemy.Stack(
         Effect.map((local) => (local ? Alchemy.localState() : Cloudflare.state())),
       ),
     ),
+    // Only the shell (Varlock-injected), never a stray .env file.
+    secrets: Alchemy.Secrets.ProcessEnv(),
   },
   Effect.gen(function* () {
     const bucket = yield* Artifacts;

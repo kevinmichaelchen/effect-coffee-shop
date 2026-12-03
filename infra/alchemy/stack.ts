@@ -141,6 +141,8 @@ export const coffeeStack = (options: {
         Rivet.providers(),
       ),
       state,
+      // Only the shell (Varlock-injected), never a stray .env file.
+      secrets: Alchemy.Secrets.ProcessEnv(),
     },
     Effect.gen(function* () {
       // Alchemy resolves relative paths against the working directory, which is

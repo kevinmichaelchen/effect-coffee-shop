@@ -52,52 +52,35 @@ entrypoint. The two targets use separate buckets, without cross-cloud replicatio
 <details>
 <summary>Secrets across two laptops</summary>
 
-Use **Varlock + one shared vault**. Varlock 1.25.0 is pinned in this repository and
-validates/injects configuration before a process starts; it is not part of request handling. The
-checked-in schemas contain names, validation, and public defaults; secret values belong in your
-chosen provider. `.env.local` files are gitignored.
+Varlock (pinned in this repository) validates and injects configuration before a process starts; it
+is not part of request handling. Both schemas import `config/varlock/.env.1password`, which loads the
+repo's single 1Password Environment through a read-only service account whose token each Mac keeps
+in its Keychain (see the root README). The schemas hold names, validation and public defaults; every
+item declared without a value comes from the Environment. No `.env.local` file is needed.
 
-There are three independent random secrets:
+There are three independent random secrets, all in the Environment:
 
-| Secret                             | Consumers                                               |
-| ---------------------------------- | ------------------------------------------------------- |
-| `CACHE_WRITE_TOKEN`                | Deployed API; trusted clients use it as `TURBO_TOKEN`   |
-| `CACHE_READ_TOKEN`                 | Deployed API; read-only clients use it as `TURBO_TOKEN` |
-| `TURBO_REMOTE_CACHE_SIGNATURE_KEY` | Turbo clients only                                      |
+| Secret                             | Consumers                                                  |
+| ---------------------------------- | ---------------------------------------------------------- |
+| `CACHE_WRITE_TOKEN`                | Deployed API; trusted Macs use it as `TURBO_TOKEN`         |
+| `CACHE_READ_TOKEN`                 | Deployed API; read-only clients export it as `TURBO_TOKEN` |
+| `TURBO_REMOTE_CACHE_SIGNATURE_KEY` | Turbo clients only                                         |
 
-Generate each independently with at least 32 random bytes, encoded as hex or base64url, and save them
-directly in the vault. Do not regenerate them separately on each laptop. A laptop's local keychain
-alone does not provide shared storage.
-
-If you use 1Password, Varlock supports desktop-app/biometric authentication on each laptop. Add this
-to an appropriate local override, using your actual vault references (the plugin versions are
-examples):
-
-```dotenv
-# @plugin(@varlock/1password-plugin@2.0.4)
-# @initOp(allowAppAuth=true)
-# ---
-TURBO_TOKEN=op(op://YOUR_VAULT/turbo-cache/write-token)
-TURBO_REMOTE_CACHE_SIGNATURE_KEY=op(op://YOUR_VAULT/turbo-cache/signing-key)
-```
-
-Use corresponding `op(...)` references for deployment tokens. A different vault can supply the same
-schema fields without changing the Effect service. Prefer short-lived AWS SSO credentials for local
-deployment; the ECS task receives S3 permissions through Alchemy's IAM bindings and tokens through
-Secrets Manager. Cloudflare receives the tokens as Worker secrets. [Varlock's 1Password
-integration](https://varlock.dev/plugins/1password/) fits the existing Bun workflow and supports both
-desktop and service-account auth.
+Generate each once with at least 32 random bytes, encoded as hex or base64url, and save it directly
+in the Environment. Prefer short-lived AWS SSO credentials for local deployment; the ECS task
+receives S3 permissions through Alchemy's IAM bindings and tokens through Secrets Manager.
+Cloudflare receives the tokens as Worker secrets.
 
 </details>
 
 <details>
 <summary>Deploy and destroy</summary>
 
-Set deployment configuration through the shell or `infra/turbo-cache/.env.local`, preferably using
-vault references. `bun run cache:env` validates it with sensitive values redacted.
+Deployment configuration comes from the 1Password Environment, with shell variables overriding it.
+`bun run cache:env` validates it with sensitive values redacted.
 
-For Cloudflare, provide `CLOUDFLARE_ACCOUNT_ID` and an Alchemy-authenticated profile or a token
-permitted to manage Workers, R2, Worker secrets, and the Alchemy state service. Initial remote-state
+For Cloudflare, authenticate the `effect-coffee-shop` Alchemy profile with permission to manage
+Workers, R2, Worker secrets, and the Alchemy state service. Initial remote-state
 setup also uses Cloudflare Secrets Store. Follow Alchemy's `configure`/login flow for the account
 instead of copying one laptop's local Alchemy directory to the other.
 
@@ -147,14 +130,16 @@ holds `cloudflare.ts`, `aws.ts`, and the ECS service definition.
 <details>
 <summary>Connect clients</summary>
 
-Put the deployment's HTTPS URL and matching team into `config/turbo-cache/.env.local`, along with
-references for `TURBO_TOKEN` and `TURBO_REMOTE_CACHE_SIGNATURE_KEY`. Validate or run a command through
-Varlock:
+Put the deployment's HTTPS URL in the Environment as `TURBO_API`. Trusted Macs send
+`CACHE_WRITE_TOKEN` as `TURBO_TOKEN`. Validate or run a command through Varlock:
 
 ```sh
 bunx varlock load --path config/turbo-cache/
 bun run cache:run bun run lint
 ```
+
+A job without a 1Password token skips Varlock and exports `TURBO_API`, `TURBO_TEAM`, the read token
+as `TURBO_TOKEN`, and `TURBO_REMOTE_CACHE_SIGNATURE_KEY` for Turbo directly.
 
 Each laptop keeps its local Turbo cache. A local miss is fetched from the shared remote cache, so it
 can reuse work from the other laptop immediately.

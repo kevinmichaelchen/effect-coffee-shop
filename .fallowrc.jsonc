@@ -27,7 +27,12 @@
   "failOnParseError": true,
   // `@effect/language-service` is the tsconfig plugin key that @effect/tsgo
   // reads its Effect diagnostics settings from, not a package to install.
-  "ignoreDependencies": ["@effect-coffee-shop/web", "@effect/language-service"],
+  // `@varlock/1password-plugin` is loaded by `@plugin` in config/varlock/.env.1password.
+  "ignoreDependencies": [
+    "@effect-coffee-shop/web",
+    "@effect/language-service",
+    "@varlock/1password-plugin",
+  ],
   "ignoreBinaries": [],
   "rules": {
     "unresolved-imports": "error",
