@@ -10,7 +10,8 @@ import { getStatusLabel } from "#features/coffee-shop/lib/coffee.ts";
 /**
  * How an order command answers when it does not succeed, as the Foldkit
  * adapter reports it: the domain's refusal, the session's `Unauthorized`, or
- * an outcome the client never learned.
+ * a command id that was already sent with another input, or an outcome the
+ * client never learned.
  */
 export type OrderFailure = Failure<
   | typeof PlaceOrder
@@ -45,6 +46,7 @@ export const describeOrderFailure = (failure: OrderFailure): string =>
     Match.tagsExhaustive({
       Rejected: ({ rejection }) => describeRejection(rejection),
       Denied: () => "Sign in to place and view orders.",
+      Reused: () => "That request was already sent with different details. Try again.",
       Unknown: () => unreachableMessage,
     }),
   );

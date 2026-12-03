@@ -53,6 +53,7 @@ minimumReleaseAgeExcludes = [
   "@alchemy.run/floci",
   "@alchemy.run/node-utils",
   "@alchemy.run/sigil",
+  "@alchemy.run/redis",
   "@distilled.cloud/acme",
   "@distilled.cloud/aws",
   "@distilled.cloud/axiom",

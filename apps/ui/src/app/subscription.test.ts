@@ -131,6 +131,7 @@ const secondOrder = domainOrder(`order_${"0".repeat(25)}2`);
 const snapshot = (orders: ReadonlyArray<CoffeeOrder>, cursor: number) => ({
   state: orders.length === 0 ? null : { orders },
   cursor,
+  position: null,
 });
 
 type WatchSnapshot = Stream.Success<ReturnType<WatchOrders>>;

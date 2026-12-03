@@ -37,7 +37,6 @@ const ControlPlane = Layer.effect(
 const Default = RivetDocker.SwarmPool("Default").pipe(Layer.provide(ControlPlane));
 
 export default CoffeeShop.layer(CoffeeShopHandlers).pipe(
-  Layer.provide(
-    DomainRivet.layerDurableObjects({ name: "CoffeeShop", main: import.meta.url, pool: Default }),
-  ),
+  Layer.provide(DomainRivet.layerDurableObjects()),
+  Layer.provide(Rivet.layerObjectHost("CoffeeShop", { main: import.meta.url, pool: Default })),
 );
