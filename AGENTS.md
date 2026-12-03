@@ -114,6 +114,14 @@ their docs (mirrored with the `crawl-docs` skill) for a built-in feature.
 After a significant architecture or feature change lands on `main`, cut a
 release with `.agents/skills/release/SKILL.md`.
 
+Configuration goes through Varlock (`.env.schema`, `infra/turbo-cache/.env.schema`,
+`config/turbo-cache/.env.schema`). Each schema imports `config/varlock/.env.1password`, which loads
+one 1Password Environment with a read-only service account whose token lives in each Mac's
+Keychain. Declare a secret as `KEY=` (no value) and add its value to the Environment; commit public
+defaults in the schema. Never add `.env`/`.env.local` files or `op://` references, and wrap any
+script that runs `alchemy dev/deploy/destroy` in `varlock run [--path ...] --`. Stacks set
+`secrets: Alchemy.Secrets.ProcessEnv()` so Alchemy reads only the Varlock-injected shell.
+
 Dependency patches live in `patches/`. After upgrading any patched package, run
 `bun run patches:check` and delete patches it reports as unused or no longer
 needed.

@@ -15,7 +15,13 @@ bun run check  # lint + types, format, tests, build, Fallow
 ```
 
 > [!NOTE]
-> Passkeys need `APP_ORIGIN` and `MCP_SIGNING_KEY`; start from `.env.example`.
+> Varlock injects config into `dev` and every deploy script: secrets from the shared 1Password
+> Environment, defaults from `.env.schema`. Once per Mac, store the read-only service-account token
+> in the Keychain (no `.env` files needed):
+>
+> ```bash
+> pbpaste | bunx varlock keychain set OP_SERVICE_ACCOUNT_TOKEN --project effect-coffee-shop --profile op
+> ```
 
 <details>
 <summary>What lives where</summary>
