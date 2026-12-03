@@ -7,6 +7,7 @@
  * @module
  */
 import * as Alchemy from "alchemy";
+import { Stack } from "alchemy/Stack";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Docker from "@alchemy.run/docker";
 import * as DomainCloudflare from "@alchemy.run/domain/Cloudflare";
@@ -150,6 +151,7 @@ export const coffeeStack = (options: {
       // Turbo runs the smoke test, so cross-workspace paths are anchored on the
       // module location instead.
       const path = yield* Path.Path;
+      const { stage } = yield* Stack;
       const repoRoot = yield* path
         .fromFileUrl(new URL("../../", import.meta.url))
         .pipe(Effect.orDie);
@@ -172,6 +174,8 @@ export const coffeeStack = (options: {
       // share one origin and the session cookie stays first-party.
       const website = yield* Cloudflare.Website.Foldkit("onion", {
         rootDir: path.join(repoRoot, "apps/ui"),
+        // Only prod claims the domain; its zone is registered on this account.
+        domain: stage === "prod" ? { name: "effectcoffee.win" } : undefined,
         main: "src/worker.ts",
         observability: {
           enabled: true,

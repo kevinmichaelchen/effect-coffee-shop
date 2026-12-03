@@ -70,6 +70,7 @@
     "dev": "varlock run -- alchemy dev --profile effect-coffee-shop ./infra/alchemy/cloudflare.ts",
     "cf:plan": "varlock run -- alchemy plan --profile effect-coffee-shop ./infra/alchemy/cloudflare.ts",
     "cf:deploy": "varlock run -- alchemy deploy --profile effect-coffee-shop ./infra/alchemy/cloudflare.ts",
+    "cf:deploy:prod": "APP_ORIGIN=https://effectcoffee.win varlock run -- alchemy deploy --profile effect-coffee-shop ./infra/alchemy/cloudflare.ts --stage prod",
     "cf:destroy": "varlock run -- alchemy destroy --profile effect-coffee-shop ./infra/alchemy/cloudflare.ts",
     "cf:test": "turbo run test:integration --filter=@effect-coffee-shop/infra-alchemy",
     "rivet:dev": "varlock run -- alchemy dev --profile effect-coffee-shop ./infra/alchemy/rivet.ts",
