@@ -35,7 +35,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
-    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
     "@yielded/auth": "catalog:",
     "miniflare": "4.20260730.0",
     "oxfmt": "catalog:",

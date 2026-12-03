@@ -40,7 +40,7 @@
     "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
     "@levischuck/tiny-cbor": "0.3.6",
-    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
     "miniflare": "4.20260730.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

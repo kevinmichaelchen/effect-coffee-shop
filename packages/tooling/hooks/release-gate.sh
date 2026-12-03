@@ -26,4 +26,4 @@ git merge-base --is-ancestor "$ref^{commit}" origin/main ||
   fail "check out the tagged commit with a clean tree; the checks run on it"
 docker info >/dev/null 2>&1 || fail "start Docker; the Rivet stack test needs it"
 
-exec bun run check:release
+exec pnpm run check:release

@@ -50,8 +50,8 @@ parse deployment-specific bindings, adapt MCP protocol details, or define Coffee
 runtime composition belongs in [`coffee-server`](../coffee/server).
 
 ```bash
-bun run --cwd packages/http-routing lint
-bun run --cwd packages/http-routing fmt:check
+pnpm --dir packages/http-routing lint
+pnpm --dir packages/http-routing fmt:check
 ```
 
 </details>

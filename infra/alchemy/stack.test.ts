@@ -36,7 +36,7 @@ import RivetStack from "./rivet.ts";
 /**
  * The same suite runs over either host of the model: Cloudflare Durable
  * Objects by default, or Rivet on a local Docker swarm with
- * `COFFEE_TEST_HOST=rivet` (`bun run test:rivet`).
+ * `COFFEE_TEST_HOST=rivet` (`pnpm run test:rivet`).
  */
 const host = Schema.decodeUnknownSync(Schema.Literals(["cloudflare", "rivet"]))(
   process.env.COFFEE_TEST_HOST ?? "cloudflare",

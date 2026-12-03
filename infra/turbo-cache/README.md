@@ -7,8 +7,8 @@ and hosting, on Cloudflare or AWS.
 ![Turbo clients send signed artifacts with a team token to a Cloudflare Worker over R2, or to ECS Fargate over S3](../../docs/architecture/cache-requests.svg)
 
 ```sh
-bun run cache:test                  # local emulator, driven by the real Turbo CLI
-bun run cache:deploy:cloudflare     # or cache:deploy:aws, after cache:env validates config
+pnpm run cache:test                  # local emulator, driven by the real Turbo CLI
+pnpm run cache:deploy:cloudflare     # or cache:deploy:aws, after cache:env validates config
 ```
 
 > [!NOTE]
@@ -77,7 +77,7 @@ Cloudflare receives the tokens as Worker secrets.
 <summary>Deploy and destroy</summary>
 
 Deployment configuration comes from the 1Password Environment, with shell variables overriding it.
-`bun run cache:env` validates it with sensitive values redacted.
+`pnpm run cache:env` validates it with sensitive values redacted.
 
 For Cloudflare, authenticate the `effect-coffee-shop` Alchemy profile with permission to manage
 Workers, R2, Worker secrets, and the Alchemy state service. Initial remote-state
@@ -95,7 +95,7 @@ same account, region, profile, and stage. Treat remote state as sensitive and se
 a given stage; remote storage alone is not a reason to assume concurrent deployments are safe. The
 cache's state storage is separate from the expiring artifact bucket.
 
-`bun run cache:destroy:cloudflare` or `bun run cache:destroy:aws` removes a deployment. These are
+`pnpm run cache:destroy:cloudflare` or `pnpm run cache:destroy:aws` removes a deployment. These are
 destructive; bucket retention and cloud deletion rules may require clearing cache objects first.
 
 </details>
@@ -104,9 +104,9 @@ destructive; bucket retention and cloud deletion rules may require clearing cach
 <summary>Tests and code layout</summary>
 
 ```sh
-bun run --cwd packages/turbo-cache test     # unit tests, milliseconds
-bun run cache:test                          # integration, needs no cloud credentials
-bun run --cwd infra/turbo-cache lint
+pnpm --dir packages/turbo-cache test     # unit tests, milliseconds
+pnpm run cache:test                          # integration, needs no cloud credentials
+pnpm --dir infra/turbo-cache lint
 ```
 
 `infra/turbo-cache` is a workspace (`@effect-coffee-shop/infra-turbo-cache`), so `cache:test` is a
@@ -134,8 +134,8 @@ Put the deployment's HTTPS URL in the Environment as `TURBO_API`. Trusted Macs s
 `CACHE_WRITE_TOKEN` as `TURBO_TOKEN`. Validate or run a command through Varlock:
 
 ```sh
-bunx varlock load --path config/turbo-cache/
-bun run cache:run bun run lint
+pnpm exec varlock load --path config/turbo-cache/
+pnpm run cache:run pnpm run lint
 ```
 
 A job without a 1Password token skips Varlock and exports `TURBO_API`, `TURBO_TEAM`, the read token

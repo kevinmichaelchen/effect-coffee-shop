@@ -1,5 +1,5 @@
 {
-  "$comment": "Every rule from repositories we borrow lint rules from, with our decision. Run `bun run rules:check` after an upstream change. Statuses: adopted (vendored, enabled as `as`), covered (another enabled rule does the job: `by`), candidate (looks good, not vendored yet), declined (`reason`). `hits` counts matches in this repo when the rule was reviewed.",
+  "$comment": "Every rule from repositories we borrow lint rules from, with our decision. Run `pnpm run rules:check` after an upstream change. Statuses: adopted (vendored, enabled as `as`), covered (another enabled rule does the job: `by`), candidate (looks good, not vendored yet), declined (`reason`). `hits` counts matches in this repo when the rule was reviewed.",
   "sources": {
     "dillon": {
       "author": "Dillon Mulroy",

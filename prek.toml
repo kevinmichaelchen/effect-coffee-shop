@@ -22,7 +22,7 @@ repo = "local"
 # what makes the pre-push audit free.
 id = "static"
 name = "format, lint, typecheck and architecture"
-entry = "bunx turbo run lint fmt:check //#fmt:check:root //#fallow"
+entry = "pnpm exec turbo run lint fmt:check //#fmt:check:root //#fallow"
 language = "system"
 always_run = true
 pass_filenames = false
@@ -42,7 +42,7 @@ stages = ["pre-commit"]
 # the local main, so pushing straight to main still runs the affected tests.
 id = "check-affected"
 name = "affected checks and full codebase audits"
-entry = "bun run check:affected"
+entry = "pnpm run check:affected"
 language = "system"
 always_run = true
 pass_filenames = false

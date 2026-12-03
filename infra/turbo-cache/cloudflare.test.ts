@@ -100,7 +100,9 @@ test(
       encodeJsonString({
         name: "signed-cache-fixture",
         private: true,
-        packageManager: "bun@1.4.4",
+        // npm, not pnpm: `pnpm run` writes a pnpm-lock.yaml into the fixture, which changes
+        // turbo's global hash between the two runs.
+        packageManager: "npm@11.20.0",
         scripts: { build: "node build.mjs" },
       }),
     );

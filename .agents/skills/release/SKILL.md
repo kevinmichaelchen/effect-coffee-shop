@@ -67,7 +67,7 @@ SemVer on `0.x` until the user declares `1.0.0`:
    minutes cold; needs Docker for the Rivet stack test):
 
    ```sh
-   bun run check:release
+   pnpm run check:release
    ```
 
    Then tag and push the tag on its own. Pushing a `v*` tag runs the same

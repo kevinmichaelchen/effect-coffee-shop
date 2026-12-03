@@ -4,9 +4,9 @@ The application pins the Yielded package family to `0.1.0-beta.47`, inspected fr
 packages and the matching upstream tag. This version supports Effect 4 and includes native SQL
 persistence, passkey registration, browser ceremony adapters, and typed HTTP clients.
 
-The exact beta.47 family is recorded in the committed lockfile and installs with `bun install
+The exact beta.47 family is recorded in the committed lockfile and installs with `pnpm install
 --frozen-lockfile`. Yielded has no release-age exemption, so dependency re-resolution that selects
-these packages is subject to Bun's three-day policy. SimpleWebAuthn server/browser 14 perform the
+these packages is subject to pnpm's three-day `minimumReleaseAge`. SimpleWebAuthn server/browser 14 perform the
 WebAuthn protocol work.
 
 <details>

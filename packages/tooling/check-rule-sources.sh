@@ -11,13 +11,17 @@ tooling=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-for source in $(bun -e "console.log(Object.keys((await Bun.file('$tooling/rule-sources.json').json()).sources).join(' '))"); do
-  repository=$(bun -e "console.log((await Bun.file('$tooling/rule-sources.json').json()).sources.$source.repository)")
+registry() {
+  node -e "const r = JSON.parse(require('node:fs').readFileSync('$tooling/rule-sources.json', 'utf8')); console.log($1)"
+}
+
+for source in $(registry "Object.keys(r.sources).join(' ')"); do
+  repository=$(registry "r.sources.$source.repository")
   git clone --quiet "$repository" "$work/$source"
 done
 
 cd "$tooling"
-WORK="$work" bun -e '
+WORK="$work" node --input-type=module -e '
 import { readdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { backend, ui } from "./oxlint.profiles.ts";
@@ -67,5 +71,5 @@ process.exitCode = problems === 0 ? 0 : 1;
 status=$?
 
 echo "== npm rule packages"
-bun outdated @mpsuesser/oxlint-plugin-effect @foldkit/oxlint-plugin @effect/tsgo oxlint @oxlint/plugins || true
+pnpm outdated @mpsuesser/oxlint-plugin-effect @foldkit/oxlint-plugin @effect/tsgo oxlint @oxlint/plugins || true
 exit $status

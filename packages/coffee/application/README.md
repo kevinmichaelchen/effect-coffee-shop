@@ -25,8 +25,8 @@ Import modules by path, e.g. `@effect-coffee-shop/coffee-application/CoffeeOrder
 [`coffee-server`](../server/test/CoffeeApis.test.ts).
 
 ```bash
-bun run --cwd packages/coffee/application lint
-bun run --cwd packages/coffee/application fmt:check
+pnpm --dir packages/coffee/application lint
+pnpm --dir packages/coffee/application fmt:check
 ```
 
 </details>
