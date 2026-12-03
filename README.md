@@ -9,9 +9,9 @@ over Effect RPC, REST and MCP, passkey sign-in, live order feeds, and a Foldkit 
 LFM3 assistant.
 
 ```bash
-bun install
-bun run dev    # the whole stack on Alchemy's Cloudflare emulation
-bun run check  # lint + types, format, tests, build, Fallow
+pnpm install
+pnpm run dev    # the whole stack on Alchemy's Cloudflare emulation
+pnpm run check  # lint + types, format, tests, build, Fallow
 ```
 
 > [!NOTE]
@@ -20,7 +20,7 @@ bun run check  # lint + types, format, tests, build, Fallow
 > in the Keychain (no `.env` files needed):
 >
 > ```bash
-> pbpaste | bunx varlock keychain set OP_SERVICE_ACCOUNT_TOKEN --project effect-coffee-shop --profile op
+> pbpaste | pnpm exec varlock keychain set OP_SERVICE_ACCOUNT_TOKEN --project effect-coffee-shop --profile op
 > ```
 
 <details>

@@ -5,7 +5,7 @@ shared typed contract and Yielded's SimpleWebAuthn browser adapter. Staff member
 authorization decision stay server-side: configuration names the staff, the domain model enforces it.
 
 ```bash
-bun run --cwd packages/coffee/auth test   # real ES256 passkeys against D1 in Miniflare
+pnpm --dir packages/coffee/auth test   # real ES256 passkeys against D1 in Miniflare
 ```
 
 <details>
@@ -34,7 +34,7 @@ bun run --cwd packages/coffee/auth test   # real ES256 passkeys against D1 in Mi
 
 `APP_ORIGIN` is the exact public UI origin: HTTPS, or HTTP on literal localhost/127.0.0.1/[::1].
 `MCP_SIGNING_KEY` is an independent random key of at least 32 bytes encoded as base64url (generate
-with `bun -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))'`).
+with `node -e 'console.log(require("node:crypto").randomBytes(32).toString("base64url"))'`).
 `MCP_CLIENTS` is an optional JSON client registry.
 
 `AUTH_SECRET` is a random secret of at least 32 characters. Set it at deploy time, or leave it unset
@@ -79,7 +79,7 @@ checked on every tool invocation; OAuth scope never grants it, and disabled acco
 tools. HTTP clients must support MCP `2026-07-28` and supply its required protocol, method/name
 headers and request metadata.
 
-`bun run cf:test` deploys the stack with Alchemy's local Cloudflare emulation and checks that
+`pnpm run cf:test` deploys the stack with Alchemy's local Cloudflare emulation and checks that
 unauthenticated `/mcp` requests receive 401 with OAuth discovery, and that a passkey-signed-in
 customer can place an order through `CustomerApi`.
 

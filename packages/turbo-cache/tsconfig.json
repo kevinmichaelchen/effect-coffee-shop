@@ -18,7 +18,7 @@
         "allowedUnstableApis": ["@effect/vitest", "effect/crypto"]
       }
     ],
-    "types": ["node", "bun"]
+    "types": ["node"]
   },
   "include": ["src/**/*.ts"]
 }

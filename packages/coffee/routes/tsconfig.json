@@ -12,7 +12,7 @@
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
-    "types": ["bun", "node"],
+    "types": ["node"],
     "plugins": [
       {
         "name": "@effect/language-service",

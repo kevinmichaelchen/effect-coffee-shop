@@ -97,7 +97,7 @@
     }
   },
   "globalDependencies": [
-    "bunfig.toml",
+    "pnpm-workspace.yaml",
     "mise.toml",
     "packages/tooling/oxlint*.ts",
     "packages/tooling/vendor/**/*.ts",

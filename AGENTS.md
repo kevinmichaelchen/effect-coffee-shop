@@ -63,7 +63,7 @@ Code style for agents:
 - Lint rules borrowed from other repositories (Dillon Mulroy's and Kyle Mistele's
   anti-slop, Sandro Maglione's ai-automation) are tracked rule by rule in
   `packages/tooling/rule-sources.json`. Before adopting, updating or declining one,
-  run `bun run --cwd packages/tooling rules:check` and record the decision there.
+  run `pnpm --dir packages/tooling rules:check` and record the decision there.
 - When a preference here is deterministic, encode it as a type, lint rule
   (Oxlint profile or the `house` plugin), Fallow rule or test instead of more
   prose.
@@ -122,8 +122,14 @@ defaults in the schema. Never add `.env`/`.env.local` files or `op://` reference
 script that runs `alchemy dev/deploy/destroy` in `varlock run [--path ...] --`. Stacks set
 `secrets: Alchemy.Secrets.ProcessEnv()` so Alchemy reads only the Varlock-injected shell.
 
+The package manager is pnpm, pinned by `packageManager` in `package.json` (any pnpm 11+ switches to
+that version itself). Workspaces, the dependency `catalog:`, Effect/Alchemy `overrides`, the
+three-day `minimumReleaseAge`, `allowBuilds`, peer rules and `patchedDependencies` all live in
+`pnpm-workspace.yaml`. Declare every import as a dependency of the workspace that imports it; never
+hoist to paper over a missing one.
+
 Dependency patches live in `patches/`. After upgrading any patched package, run
-`bun run patches:check` and delete patches it reports as unused or no longer
+`pnpm run patches:check` and delete patches it reports as unused or no longer
 needed.
 
 Draw every diagram with Pele (Mermaid sources rendered by `pele`); D2 is banned

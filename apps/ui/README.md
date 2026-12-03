@@ -3,7 +3,7 @@
 A Foldkit app (Model, Messages, `update`, Commands) served next to the Coffee Worker, with an
 on-device LFM3 assistant in a Web Worker and Coffee Api clients over Effect RPC.
 
-Run from the repo root: `bun run dev`. Tests: `bun run test`.
+Run from the repo root: `pnpm run dev`. Tests: `pnpm run test`.
 
 <details>
 <summary>What lives where</summary>

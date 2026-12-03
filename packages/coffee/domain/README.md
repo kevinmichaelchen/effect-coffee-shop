@@ -91,12 +91,12 @@ given events, when a command is sent, then the events, replies, rejections and v
 follow. The policy runs for real. Unit tests cover pricing, money, the menu and the lifecycle table.
 
 ```bash
-bun run --cwd packages/coffee/domain test
-bun run --cwd packages/coffee/domain lint
+pnpm --dir packages/coffee/domain test
+pnpm --dir packages/coffee/domain lint
 ```
 
 The server's [`CoffeeApis.test.ts`](../server/test/CoffeeApis.test.ts) drives the Apis over the
-in-memory platform. The Alchemy stack test (`bun run cf:test`) runs the model on locally emulated
-Durable Objects, and `bun run rivet:test` runs it on Rivet.
+in-memory platform. The Alchemy stack test (`pnpm run cf:test`) runs the model on locally emulated
+Durable Objects, and `pnpm run rivet:test` runs it on Rivet.
 
 </details>

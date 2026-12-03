@@ -21,7 +21,7 @@ There is no CI.
 > [!NOTE]
 > `packages/tooling/rule-sources.json` records every upstream rule from Dillon, Kyle and Sandro with
 > our decision: adopted, covered by one of our rules, candidate, or declined with a reason.
-> `bun run --cwd packages/tooling rules:check` reports upstream changes since each review, new or
+> `pnpm --dir packages/tooling rules:check` reports upstream changes since each review, new or
 > removed upstream rules, edits to vendored copies, decisions that point at a rule no profile
 > enables, and newer rule packages.
 
@@ -62,7 +62,7 @@ There is no CI.
   portable core (`node:*`, `bun`, platform adapters) are `no-restricted-imports` overrides in the
   backend profile, where wildcards work. Keep rule packs out of `.fallow/`: Fallow writes a
   `.gitignore` there that ignores everything, so a pack placed in it never reaches the repository.
-- `bun run fallow` gates unused code in two passes (the combined pass covers the default mode,
+- `pnpm run fallow` gates unused code in two passes (the combined pass covers the default mode,
   duplication and health; a second `dead-code --production` pass adds type-only dependencies and
   shipping dead code). Its committed health baseline lives in `fallow-baselines/`, never in the
   `.fallow/` cache.

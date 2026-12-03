@@ -1,0 +1,137 @@
+packages:
+  - "apps/*"
+  - "packages/http-routing"
+  - "packages/ui-kit"
+  - "packages/coffee/domain"
+  - "packages/coffee/application"
+  - "packages/coffee/auth"
+  - "packages/coffee/server"
+  - "packages/coffee/routes"
+  - "packages/coffee/presentation/*"
+  - "packages/turbo-cache"
+  - "infra/*"
+  - "packages/tooling"
+
+# Shared versions; workspaces depend on them with `catalog:`.
+catalog:
+  "@alchemy.run/aws": "2.0.0-beta.88"
+  "@alchemy.run/cloudflare": "2.0.0-beta.88"
+  "@alchemy.run/docker": "2.0.0-beta.88"
+  "@alchemy.run/domain": "2.0.0-beta.88"
+  "@alchemy.run/rivet": "2.0.0-beta.88"
+  "@alchemy.run/test": "2.0.0-beta.88"
+  "@cloudflare/workers-types": "5.20261120.1"
+  "@effect/platform-browser": "4.1.5"
+  "@effect/platform-bun": "4.1.5"
+  "@effect/platform-node": "4.1.5"
+  "@effect/sql-d1": "4.1.5"
+  "@effect/tsgo": "0.73.2"
+  "@effect/vitest": "4.1.5"
+  "@foldkit/oxlint-plugin": "0.15.4"
+  "@foldkit/ui": "0.171.0"
+  "@foldkit/vite-plugin": "0.29.1"
+  "@huggingface/tokenizers": "0.2.0"
+  "@huggingface/transformers": "4.3.2"
+  "@mpsuesser/oxlint-plugin-effect": "0.6.0"
+  "@oxlint/plugins": "1.94.0"
+  "@simplewebauthn/browser": "14.0.0"
+  "@simplewebauthn/server": "14.1.0"
+  "@tailwindcss/vite": "^4.3.5"
+  "@types/node": "^26.6.6"
+  "@yielded/auth": "0.1.0-beta.49"
+  "@yielded/auth-persistence": "0.1.0-beta.49"
+  "@yielded/auth-simplewebauthn": "0.1.0-beta.49"
+  "alchemy": "2.0.0-beta.88"
+  "class-variance-authority": "^0.7.1"
+  "clsx": "^2.1.1"
+  "effect": "4.1.5"
+  "effect-wide-event": "0.6.0"
+  "fallow": "3.45.0"
+  "foldkit": "0.171.0"
+  "happy-dom": "^21.0.4"
+  "onnxruntime-node": "1.31.1"
+  "onnxruntime-web": "1.31.1"
+  "oxfmt": "0.79.0"
+  "oxlint": "1.94.0"
+  "tailwind-merge": "^3.7.0"
+  "tailwindcss": "^4.3.5"
+  "tsrs": "7.1.0-beta.tsrs3"
+  "vite": "^8.3.8"
+  "vitest": "5.1.0"
+
+# Effect and Alchemy move in lockstep: every transitive copy resolves to the
+# pinned release (all projects share one Alchemy state store).
+overrides:
+  "@effect/platform-browser": "4.1.5"
+  "@effect/platform-bun": "4.1.5"
+  "@effect/platform-node": "4.1.5"
+  "@effect/platform-node-shared": "4.1.5"
+  "@effect/sql-d1": "4.1.5"
+  "@effect/vitest": "4.1.5"
+  "alchemy": "2.0.0-beta.88"
+  "effect": "4.1.5"
+
+patchedDependencies:
+  "@yielded/auth-persistence@0.1.0-beta.49": "patches/@yielded__auth-persistence@0.1.0-beta.49.patch"
+  "@alchemy.run/rivet@2.0.0-beta.88": "patches/@alchemy.run__rivet@2.0.0-beta.88.patch"
+
+# Wait three days before installing a fresh release (supply-chain hygiene).
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude:
+  # Explicitly adopted in the 2026-10-31 dependency refresh.
+  - "@cloudflare/workers-types"
+  - "@types/node"
+  - fallow
+  - "@fallow-cli/*"
+  - fallow-type-aware
+  - varlock
+  - "@yielded/*"
+  # Explicitly adopted Effect v4 integration; pinned in the workspace catalog.
+  - effect-wide-event
+  # LFM3 support landed in Transformers.js 4.3.2 (2026-10-27); pinned in the workspace catalog.
+  - "@huggingface/transformers"
+  # Explicitly adopted launch release; version pinned in the workspace catalog.
+  - foldkit
+  - "@foldkit/*"
+  - "@effect/platform-browser"
+  # Adopt the Alchemy release and its provider packages together. alchemy pins
+  # its @alchemy.run/* and @distilled.cloud/* siblings to the same release.
+  - alchemy
+  - "@alchemy.run/*"
+  - "@distilled.cloud/*"
+  - effect
+  - "@effect/*"
+  # tsrs (the Rust TypeScript 7 compiler) ships each platform binary as a
+  # separate exact-version package.
+  - tsrs
+  - "@tsrs/*"
+  # prek, oxlint and oxfmt are adopted as soon as they publish (decision 2026-09-15).
+  # Exception: oxlint tracks the newest release `effect-tsgo oxlint` supports
+  # (the "Supported Package Versions" table in node_modules/@effect/tsgo/README.md),
+  # since every lint script runs through that adapter.
+  - "@j178/*"
+  - oxlint
+  - "@oxlint/*"
+  - oxfmt
+  - "@oxfmt/*"
+permissions:
+  "@alchemy.run/domain":
+    skills: false
+  fallow:
+    skills: false
+  varlock:
+    skills: false
+allowBuilds:
+  cbor-extract: false
+  esbuild: true
+  onnxruntime-node: false
+  protobufjs: false
+  workerd: true
+
+# Known-good peer ranges the publishers have not widened yet.
+peerDependencyRules:
+  allowedVersions:
+    # @alchemy.run/domain beta.88 declares foldkit ^0.170.0; the app runs 0.171.0.
+    "@alchemy.run/domain>foldkit": "0.171.0"
+    # @cloudflare/unenv-preset pins unenv rc.24; workerd ships rc.25.
+    "@cloudflare/unenv-preset>unenv": "2.0.0-rc.25"

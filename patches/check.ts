@@ -1,33 +1,40 @@
 /**
  * Reports which dependency patches still earn their keep (see issue #128).
- * Run after upgrading any patched package: `bun run patches:check`.
+ * Run after upgrading any patched package: `pnpm run patches:check`.
  */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 
-interface Manifest {
-  readonly workspaces: { readonly packages: ReadonlyArray<string> };
-  readonly patchedDependencies: Record<string, string>;
-}
+/** Asks pnpm, which reads pnpm-workspace.yaml, so this script needs no YAML parser. */
+const pnpmJson = <A>(args: ReadonlyArray<string>): A => {
+  const result = spawnSync("pnpm", [...args, "--json"], { cwd: root, encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`pnpm ${args.join(" ")} failed: ${result.stderr}`);
+  return JSON.parse(result.stdout);
+};
 
-const manifest: Manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+/** Patch specs mapped to absolute patch paths. */
+const patchedDependencies = pnpmJson<Record<string, string>>([
+  "config",
+  "get",
+  "patchedDependencies",
+]);
 
 const versionOf = (packageJson: string): string => {
   const installed: { readonly version: string } = JSON.parse(readFileSync(packageJson, "utf8"));
   return installed.version;
 };
 
-/** Bun installs per workspace under its isolated linker, so ask each one, then the root. */
-const workspaces = [
-  ".",
-  ...manifest.workspaces.packages.flatMap((pattern) => [
-    ...new Bun.Glob(pattern).scanSync({ cwd: root, onlyFiles: false }),
-  ]),
-];
+/** pnpm links dependencies into each workspace's node_modules, so ask the root, then each one. */
+const workspaces = pnpmJson<ReadonlyArray<{ readonly path: string }>>([
+  "ls",
+  "--recursive",
+  "--depth",
+  "-1",
+]).map((workspace) => relative(root, workspace.path) || ".");
 
 const whereInstalled = (name: string) =>
   workspaces
@@ -75,11 +82,11 @@ const status = (name: string, spec: string, file: string): string => {
   if (installed === undefined) return "not installed in any workspace: UNUSED. Delete the patch.";
   const patched = spec.slice(spec.lastIndexOf("@") + 1);
   const where = `${installed.version} (${installed.workspace})`;
-  const checks = patchChecks(installed.dir, join(root, file));
+  const checks = patchChecks(installed.dir, file);
   if (installed.version === patched) {
     return checks.applied
       ? `in use ${where}: applied`
-      : `in use ${where}: NOT applied even though the versions match. Rerun bun install, or regenerate the patch.`;
+      : `in use ${where}: NOT applied even though the versions match. Rerun pnpm install, or regenerate the patch.`;
   }
   if (checks.applied) {
     return `in use ${where} != ${patched}: not applied, but the installed code already matches it. Delete the patch.`;
@@ -91,17 +98,17 @@ const status = (name: string, spec: string, file: string): string => {
 
 const neededBy: Record<string, () => string> = {
   "@alchemy.run/rivet": () =>
-    "check by deleting the patch and running `bun run --cwd packages/coffee/server lint`: hosts/model/RivetDocker.ts passes a Docker.Swarm as the control plane's context",
+    "check by deleting the patch and running `pnpm --dir packages/coffee/server lint`: hosts/model/RivetDocker.ts passes a Docker.Swarm as the control plane's context",
   "@yielded/auth-persistence": () =>
-    "check by deleting the patch and running `bun run --cwd packages/coffee/auth test`: passkey registration answers 503 while the bug remains",
+    "check by deleting the patch and running `pnpm --dir packages/coffee/auth test`: passkey registration answers 503 while the bug remains",
 };
 
-for (const [spec, file] of Object.entries(manifest.patchedDependencies)) {
+for (const [spec, file] of Object.entries(patchedDependencies)) {
   const name = spec.slice(0, spec.lastIndexOf("@"));
   console.log(
     [
       spec,
-      `  ${file}`,
+      `  ${relative(root, file)}`,
       `  ${status(name, spec, file)}`,
       `  still needed? ${neededBy[name]?.() ?? "no check defined"}`,
       "",

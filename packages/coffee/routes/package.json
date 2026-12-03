@@ -15,7 +15,6 @@
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
-    "@types/bun": "catalog:",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
