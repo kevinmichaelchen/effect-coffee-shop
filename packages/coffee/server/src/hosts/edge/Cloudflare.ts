@@ -48,6 +48,9 @@ const providedSecret = Config.Redacted(authSecretName).pipe(
 
 const authSecretResource = Effect.fn("CloudflareAuth.secretResource")(function* () {
   const store = yield* AuthSecretStore;
+  // Stages share the account's one Secrets Store, so each needs its own name.
+  const { stage } = yield* Alchemy.Stack;
+  const stageSecretName = `${authSecretName}_${stage.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`;
   const value = yield* Option.match(yield* providedSecret, {
     onNone: () =>
       Alchemy.Random("auth-secret", { bytes: 32 }).pipe(Effect.map((random) => random.text)),
@@ -57,7 +60,7 @@ const authSecretResource = Effect.fn("CloudflareAuth.secretResource")(function* 
   // AUTH_SECRET env var read above.
   return yield* Cloudflare.SecretsStore.Secret("AuthSecret", {
     comment: "Yielded Auth request-binding secret for the Coffee Shop Worker.",
-    name: authSecretName,
+    name: stageSecretName,
     store,
     value,
   });
