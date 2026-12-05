@@ -6,7 +6,7 @@
       "repository": "https://github.com/dmmulroy/anti-slop",
       "reviewed": "13909c9e07590f5a85d93c62712259fe14a883f7",
       "ruleDirs": ["src/rules", "src/effect/rules"],
-      "reachesUs": "Vendored byte-identical from event-finder's copy into tools/oxlint/anti-slop/ (shared by every repo on the isomorphic baseline) and loaded as `anti-slop/*` and `anti-slop-effect/*`. Its `effect/*` twins in @mpsuesser/oxlint-plugin-effect are turned off.",
+      "reachesUs": "Vendored byte-identical from event-finder's copy into tools/oxlint/anti-slop/ (shared by every repo on the isomorphic baseline) and loaded as `anti-slop/*` and `anti-slop-effect/*`. Its `effect/*` twins in @enfect/oxlint are turned off.",
       "rules": {
         "no-array-filter-map": {
           "status": "candidate",

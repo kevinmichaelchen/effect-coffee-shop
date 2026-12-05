@@ -1,4 +1,4 @@
-import effectStyle from "@mpsuesser/oxlint-plugin-effect";
+import effectStyle from "@enfect/oxlint";
 import { strict as effectTsgo } from "@effect/tsgo/oxlint-presets";
 import { defineConfig, type OxlintConfig } from "oxlint";
 
