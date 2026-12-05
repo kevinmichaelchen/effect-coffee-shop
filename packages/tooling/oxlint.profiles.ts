@@ -20,7 +20,7 @@ const testFiles = [
 
 // Local rules for AGENTS.md bans that no published plugin covers.
 const house = { name: "house", specifier: "./oxlint-plugin-house.ts" };
-// Rules vendored from k-mistele/anti-slop; docs/lint-policy.md lists every rule source.
+// Rules vendored from k-mistele/anti-slop; rule-sources.json records every rule source.
 const antiSlopKyle = { name: "anti-slop-kyle", specifier: "./oxlint-plugin-anti-slop.ts" };
 // Dillon Mulroy's anti-slop, a byte-identical copy of event-finder's
 // tools/oxlint/anti-slop shared by every repo on the isomorphic baseline.
