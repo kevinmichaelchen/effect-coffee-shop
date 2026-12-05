@@ -6,7 +6,7 @@
       "repository": "https://github.com/dmmulroy/anti-slop",
       "reviewed": "13909c9e07590f5a85d93c62712259fe14a883f7",
       "ruleDirs": ["src/rules", "src/effect/rules"],
-      "reachesUs": "Through @mpsuesser/oxlint-plugin-effect (Marc Suesser), which bundles a snapshot of these rules as `effect/*`.",
+      "reachesUs": "Vendored byte-identical from event-finder's copy into tools/oxlint/anti-slop/ (shared by every repo on the isomorphic baseline) and loaded as `anti-slop/*` and `anti-slop-effect/*`. Its `effect/*` twins in @mpsuesser/oxlint-plugin-effect are turned off.",
       "rules": {
         "no-array-filter-map": {
           "status": "candidate",
@@ -14,19 +14,16 @@
           "hits": 1
         },
         "no-chained-type-assertions": {
-          "status": "covered",
-          "by": "effect/no-chained-type-assertions",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-chained-type-assertions"
         },
         "no-conditional-empty-object-spread": {
-          "status": "covered",
-          "by": "effect/no-conditional-empty-object-spread",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-conditional-empty-object-spread"
         },
         "no-known-value-widening": {
-          "status": "covered",
-          "by": "effect/no-known-value-widening",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-known-value-widening"
         },
         "no-manual-effect-error-tag": {
           "status": "candidate",
@@ -44,14 +41,12 @@
           "hits": 53
         },
         "no-module-mocking": {
-          "status": "covered",
-          "by": "effect/no-module-mocking",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-module-mocking"
         },
         "no-object-parameters": {
-          "status": "covered",
-          "by": "effect/no-object-parameters",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-object-parameters"
         },
         "no-reduce-accumulator-copy": {
           "status": "candidate",
@@ -59,54 +54,44 @@
           "hits": 0
         },
         "no-reflect-apply": {
-          "status": "covered",
-          "by": "effect/no-reflect-apply",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-reflect-apply"
         },
         "no-reflect-get": {
-          "status": "covered",
-          "by": "effect/no-reflect-get",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-reflect-get"
         },
         "no-runtime-typeof": {
-          "status": "covered",
-          "by": "effect/no-runtime-typeof",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-runtime-typeof"
         },
         "no-service-constructor-imports": {
-          "status": "covered",
-          "by": "effect/no-service-constructor-imports",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop-effect/no-service-constructor-imports"
         },
         "no-shape-in-symbol-names": {
-          "status": "covered",
-          "by": "effect/no-shape-in-symbol-names",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-shape-in-symbol-names"
         },
         "no-unknown-parameters": {
-          "status": "covered",
-          "by": "effect/no-unknown-parameters",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-unknown-parameters"
         },
         "no-unknown-returns": {
-          "status": "covered",
-          "by": "effect/no-unknown-returns",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-unknown-returns"
         },
         "no-unknown-type-aliases": {
-          "status": "covered",
-          "by": "effect/no-unknown-type-aliases",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-unknown-type-aliases"
         },
         "no-unsafe-dictionary-type": {
-          "status": "covered",
-          "by": "effect/no-unsafe-dictionary-type",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-unsafe-dictionary-type"
         },
         "no-widen-then-assert": {
-          "status": "covered",
-          "by": "effect/no-widen-then-assert",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/no-widen-then-assert"
         },
         "prefer-effect-match": {
           "status": "candidate",
@@ -119,9 +104,8 @@
           "hits": 946
         },
         "require-safety-comment-for-type-assertion": {
-          "status": "covered",
-          "by": "effect/require-safety-comment-for-type-assertion",
-          "reason": "Bundled by @mpsuesser/oxlint-plugin-effect; the bundled copy may lag upstream."
+          "status": "adopted",
+          "as": "anti-slop/require-safety-comment-for-type-assertion"
         }
       }
     },
@@ -130,7 +114,7 @@
       "repository": "https://github.com/k-mistele/anti-slop",
       "reviewed": "5360c123dfe89a20edab7b277099dd423247a8dd",
       "ruleDirs": ["src/rules", "src/effect/rules"],
-      "reachesUs": "Fork of Dillon's. Adopted rules are copied verbatim into vendor/anti-slop/ and loaded as `anti-slop/*`.",
+      "reachesUs": "Fork of Dillon's. Adopted rules are copied verbatim into packages/tooling/vendor/anti-slop/ and loaded as `anti-slop-kyle/*`.",
       "vendored": {
         "commit": "5360c123dfe89a20edab7b277099dd423247a8dd",
         "into": "vendor/anti-slop",
@@ -151,7 +135,7 @@
       "rules": {
         "max-ternary-depth": {
           "status": "adopted",
-          "as": "anti-slop/max-ternary-depth"
+          "as": "anti-slop-kyle/max-ternary-depth"
         },
         "no-array-filter-map": {
           "status": "candidate",
@@ -160,8 +144,8 @@
         },
         "no-chained-type-assertions": {
           "status": "covered",
-          "by": "effect/no-chained-type-assertions",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-chained-type-assertions",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-conditional-spread": {
           "status": "declined",
@@ -170,8 +154,8 @@
         },
         "no-known-value-widening": {
           "status": "covered",
-          "by": "effect/no-known-value-widening",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-known-value-widening",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-manual-effect-error-tag": {
           "status": "candidate",
@@ -195,13 +179,13 @@
         },
         "no-module-mocking": {
           "status": "covered",
-          "by": "effect/no-module-mocking",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-module-mocking",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-object-parameters": {
           "status": "covered",
-          "by": "effect/no-object-parameters",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-object-parameters",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-reduce-accumulator-copy": {
           "status": "candidate",
@@ -210,57 +194,57 @@
         },
         "no-reflect-apply": {
           "status": "covered",
-          "by": "effect/no-reflect-apply",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-reflect-apply",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-reflect-get": {
           "status": "covered",
-          "by": "effect/no-reflect-get",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-reflect-get",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-reprovide-ambient-service": {
           "status": "adopted",
-          "as": "anti-slop/no-reprovide-ambient-service"
+          "as": "anti-slop-kyle/no-reprovide-ambient-service"
         },
         "no-runtime-typeof": {
           "status": "covered",
-          "by": "effect/no-runtime-typeof",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-runtime-typeof",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-service-constructor-imports": {
           "status": "covered",
-          "by": "effect/no-service-constructor-imports",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop-effect/no-service-constructor-imports",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-shape-in-symbol-names": {
           "status": "covered",
-          "by": "effect/no-shape-in-symbol-names",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-shape-in-symbol-names",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-unknown-parameters": {
           "status": "covered",
-          "by": "effect/no-unknown-parameters",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-unknown-parameters",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-unknown-returns": {
           "status": "covered",
-          "by": "effect/no-unknown-returns",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-unknown-returns",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-unknown-type-aliases": {
           "status": "covered",
-          "by": "effect/no-unknown-type-aliases",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-unknown-type-aliases",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-unsafe-dictionary-type": {
           "status": "covered",
-          "by": "effect/no-unsafe-dictionary-type",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-unsafe-dictionary-type",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-widen-then-assert": {
           "status": "covered",
-          "by": "effect/no-widen-then-assert",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/no-widen-then-assert",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "prefer-effect-match": {
           "status": "candidate",
@@ -269,7 +253,7 @@
         },
         "prefer-tagged-error-handling": {
           "status": "adopted",
-          "as": "anti-slop/prefer-tagged-error-handling"
+          "as": "anti-slop-kyle/prefer-tagged-error-handling"
         },
         "require-readable-spacing": {
           "status": "declined",
@@ -278,8 +262,8 @@
         },
         "require-safety-comment-for-type-assertion": {
           "status": "covered",
-          "by": "effect/require-safety-comment-for-type-assertion",
-          "reason": "Same rule as Dillon's, bundled by @mpsuesser/oxlint-plugin-effect."
+          "by": "anti-slop/require-safety-comment-for-type-assertion",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         }
       }
     },
@@ -465,7 +449,7 @@
         },
         "no-typeof-object": {
           "status": "covered",
-          "by": "effect/no-runtime-typeof",
+          "by": "anti-slop/no-runtime-typeof",
           "reason": "Backend only; the 1 hit is UI."
         },
         "no-xstate-derived-boolean-context": {
