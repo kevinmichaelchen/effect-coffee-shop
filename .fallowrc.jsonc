@@ -2,7 +2,6 @@
   "$schema": "./node_modules/fallow/schema.json",
   "entry": [
     "docs/architecture/render.mjs",
-    "docs/diagrams/render.mjs",
     // Oxlint loads this plugin by path from oxlint.profiles.ts.
     "packages/tooling/oxlint-plugin-house.ts",
     "packages/tooling/oxlint-plugin-anti-slop.ts",
@@ -124,7 +123,6 @@
         "name": "tooling",
         "patterns": [
           "docs/architecture/render.mjs",
-          "docs/diagrams/render.mjs",
           "patches/**",
           "apps/ui/scripts/**",
           "packages/tooling/**",

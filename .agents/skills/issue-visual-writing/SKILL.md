@@ -9,7 +9,7 @@ Kevin prefers tables of images and FAQs because long prose is difficult to scan.
 - Prefer tables for current versus expected behavior, options, evidence, dependencies, and acceptance criteria. Use a concise FAQ for rationale, scope, tradeoffs, and open questions. Make completion observable with checkboxes or a small acceptance table.
 - Use [obsidianmd/pele](https://github.com/obsidianmd/pele) to render diagrams when architecture, a workflow, or a comparison helps explain the issue. Put rendered images in a Markdown table with short captions and descriptive alt text. Keep them readable at issue width; one large image per row is often best. Do not force a diagram into a trivial issue.
 - Distinguish proposed behavior from the implemented system. Link relevant code, PRs, and issues; verify version-specific claims rather than copying stale assumptions from an older issue.
-- Keep generated SVGs and PNGs uncommitted under `.context/`. Upload images as issue attachments. Do not commit images merely to obtain URLs; only commit an SVG when intentionally including it in a README. Editable sources and reproducible rendering instructions may be tracked separately. The Pele renderer in `docs/diagrams/` is a useful example, not a required diagram layout.
+- Keep generated SVGs and PNGs uncommitted under `.context/`. Upload images as issue attachments. Do not commit images merely to obtain URLs; only commit an SVG when intentionally including it in a README. Editable sources and reproducible rendering instructions may be tracked separately.
 
 ## Create an issue with attachments
 
