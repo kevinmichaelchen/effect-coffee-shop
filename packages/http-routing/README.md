@@ -51,7 +51,7 @@ runtime composition belongs in [`coffee-server`](../coffee/server).
 
 ```bash
 pnpm --dir packages/http-routing lint
-pnpm --dir packages/http-routing fmt:check
+pnpm --dir packages/http-routing format:check
 ```
 
 </details>

@@ -26,7 +26,7 @@ Import modules by path, e.g. `@effect-coffee-shop/coffee-application/CoffeeOrder
 
 ```bash
 pnpm --dir packages/coffee/application lint
-pnpm --dir packages/coffee/application fmt:check
+pnpm --dir packages/coffee/application format:check
 ```
 
 </details>

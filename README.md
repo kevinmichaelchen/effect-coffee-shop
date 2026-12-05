@@ -9,9 +9,10 @@ over Effect RPC, REST and MCP, passkey sign-in, live order feeds, and a Foldkit 
 LFM3 assistant.
 
 ```bash
+mise install && hk install --mise
 pnpm install
 pnpm run dev    # the whole stack on Alchemy's Cloudflare emulation
-pnpm run check  # lint + types, format, tests, build, Fallow
+pnpm run check  # format, lint, typecheck, tests, build, Fallow
 ```
 
 > [!NOTE]

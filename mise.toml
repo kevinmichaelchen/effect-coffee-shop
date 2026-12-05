@@ -1,7 +1,8 @@
 [tools]
-# Latest Node LTS. mise activates it in this directory, so hooks and tests
-# run on the same Node everywhere.
-node = "26.13.1"
+node = "26.14.0"
+pnpm = "12.26.0"
+hk = "2.14.0"
+pkl = "0.33.1"
 
 [env]
 # Alchemy deploys with the effect-coffee-shop profile (Cloudflare scopes for this stack only).

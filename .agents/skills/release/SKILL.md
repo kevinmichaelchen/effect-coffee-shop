@@ -67,13 +67,12 @@ SemVer on `0.x` until the user declares `1.0.0`:
    minutes cold; needs Docker for the Rivet stack test):
 
    ```sh
-   pnpm run check:release
+   pnpm run check:full
    ```
 
-   Then tag and push the tag on its own. Pushing a `v*` tag runs the same
-   checks again in the pre-push release gate, which Turbo serves from cache,
-   and refuses a lightweight tag, a name other than `vX.Y.Z`, a commit not on
-   `origin/main`, or a dirty checkout. The tag message is the release title:
+   Then tag a commit already on `origin/main`, from a clean checkout of it,
+   with an annotated `vX.Y.Z` tag, and push the tag on its own. The tag
+   message is the release title:
 
    ```sh
    git tag -a vX.Y.Z -m "vX.Y.Z: <short title of the biggest change>"

@@ -37,7 +37,7 @@ interface Clients {
 }
 
 /** What the MCP resources and prompts read, once the clients are in scope. */
-export interface OrderReads {
+interface OrderReads {
   /** Every order the caller may see: their own for a customer, the queue for staff. */
   readonly listOrders: Effect.Effect<
     ReadonlyArray<CoffeeOrder>,

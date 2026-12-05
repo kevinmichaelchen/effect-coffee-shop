@@ -21,15 +21,17 @@
   ],
   "rulePacks": ["packages/tooling/fallow/runtime-boundaries.jsonc"],
   // Vendored code is kept byte-identical to upstream, unused helpers included.
-  "ignorePatterns": ["**/*.d.ts", "packages/tooling/vendor/**"],
+  "ignorePatterns": ["**/*.d.ts", "packages/tooling/vendor/**", "tools/oxlint/anti-slop/**"],
   // A file the parser cannot handle is a silent blind spot, so the gate fails
   // instead of skipping it.
   "failOnParseError": true,
   // `@effect/language-service` is the tsconfig plugin key that @effect/tsgo
   // reads its Effect diagnostics settings from, not a package to install.
   // `@varlock/1password-plugin` is loaded by `@plugin` in config/varlock/.env.1password.
+  // `@oxlint/plugins` is imported only by the vendored tools/oxlint/anti-slop.
   "ignoreDependencies": [
     "@effect-coffee-shop/web",
+    "@oxlint/plugins",
     "@effect/language-service",
     "@varlock/1password-plugin",
   ],
@@ -70,6 +72,13 @@
       // production pass (which drops tests) would report them as dead.
       "files": ["packages/**/src/testing/**"],
       "rules": { "unused-files": "off" },
+    },
+    {
+      // Fallow 3.53 reports type exports in the Foldkit UI that 3.45 missed.
+      // That UI is being replaced by Effect UI in its own change, so its
+      // exports are left alone here.
+      "files": ["apps/ui/**"],
+      "rules": { "unused-types": "off" },
     },
   ],
   "duplicates": {
