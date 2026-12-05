@@ -1,25 +1,13 @@
 {
-  "$schema": "https://raw.githubusercontent.com/Effect-TS/tsgo/refs/heads/main/schema.json",
+  "extends": "../../../tsconfig.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "moduleDetection": "force",
-    "strict": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
     "plugins": [
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": ["@effect/vitest", "effect/rpc"],
         "allowedDuplicatedPackages": ["effect"]
       }
-    ],
-    "resolveJsonModule": true
+    ]
   },
   "include": ["src/**/*.ts", "*.ts"]
 }

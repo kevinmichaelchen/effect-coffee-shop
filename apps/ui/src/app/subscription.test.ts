@@ -6,7 +6,7 @@ import { makeOrderId } from "@effect-coffee-shop/coffee-domain/Order/Order.id";
 import { Session, Unauthorized } from "@effect-coffee-shop/coffee-domain/Session.middleware";
 import { StaffApi } from "@effect-coffee-shop/coffee-domain/StaffApi.api";
 import * as Domain from "@alchemy.run/domain";
-import { Array, DateTime, Option, Schema } from "effect";
+import { Array, DateTime, Option, Predicate, Schema } from "effect";
 import type { Duration } from "effect";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -177,7 +177,7 @@ const nth = <A>(items: ReadonlyArray<A>, index: number): A =>
 
 /** The ticket ids a loaded-feed message carries. */
 const ticketIds = (message: Message) =>
-  message._tag === "LoadedOrders" ? message.orders.map((order) => order.id) : [];
+  Predicate.isTagged(message, "LoadedOrders") ? message.orders.map((order) => order.id) : [];
 
 test("a live watch pushes the customer's orders as the model commits them", async () => {
   await run(
@@ -235,7 +235,9 @@ test("a dropped feed reconnects with a capped, doubling pause", async () => {
         messages.map(() => "FailedOrders"),
       );
       expect(
-        messages.map(({ message }) => (message._tag === "FailedOrders" ? message.userId : "")),
+        messages.map(({ message }) =>
+          Predicate.isTagged(message, "FailedOrders") ? message.userId : "",
+        ),
       ).toEqual(messages.map(() => sam.userId));
       expect(script.keys).toEqual(messages.map(() => sam.userId));
     }).pipe(Effect.provide(world(sam, script.watch))),

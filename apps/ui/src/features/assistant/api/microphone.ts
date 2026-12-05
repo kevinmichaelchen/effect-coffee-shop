@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Ref, Schema, Stream } from "effect";
+import { Context, Data, Effect, Layer, Option, Ref, Schema, Stream } from "effect";
 
 class MicrophoneError extends Schema.TaggedError<
   MicrophoneError,
@@ -79,9 +79,11 @@ export const finishRecording = Effect.fnUntraced(function* (slot: Microphone["Se
 });
 
 /** What holding the microphone tells the app: that recording started, or why it could not. */
-type MicrophoneLife =
-  | { readonly _tag: "Started" }
-  | { readonly _tag: "FailedToStart"; readonly message: string };
+type MicrophoneLife = Data.TaggedEnum<{
+  Started: {};
+  FailedToStart: { readonly message: string };
+}>;
+export const MicrophoneLife = Data.taggedEnum<MicrophoneLife>();
 
 /**
  * Holds the microphone for as long as the stream is consumed: starts
@@ -95,11 +97,13 @@ export const holdMicrophone: Stream.Stream<MicrophoneLife, never, Microphone> = 
     yield* Effect.acquireRelease(Ref.set(slot, Option.some(recording)), () =>
       Ref.set(slot, Option.none()),
     );
-    return Stream.succeed<MicrophoneLife>({ _tag: "Started" }).pipe(Stream.concat(Stream.never));
+    return Stream.succeed<MicrophoneLife>(MicrophoneLife.Started()).pipe(
+      Stream.concat(Stream.never),
+    );
   }).pipe(
     Effect.catch((error) =>
       Effect.succeed(
-        Stream.succeed<MicrophoneLife>({ _tag: "FailedToStart", message: error.message }),
+        Stream.succeed<MicrophoneLife>(MicrophoneLife.FailedToStart({ message: error.message })),
       ),
     ),
   ),

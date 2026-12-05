@@ -3,7 +3,7 @@ import type { CoffeeOrder } from "@effect-coffee-shop/coffee-domain/Order/Coffee
 import { makeOrderId, OrderId } from "@effect-coffee-shop/coffee-domain/Order/Order.id";
 import { StaffApi } from "@effect-coffee-shop/coffee-domain/StaffApi.api";
 import * as DomainEffectUI from "@alchemy.run/domain/EffectUI";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Match, Option, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import { Command, Component, Router } from "effect/ui";
 import { ThemePreference, applyTheme } from "@effect-coffee-shop/ui-kit/components/theme";
@@ -98,11 +98,12 @@ export class RunPasskeyAuth extends Command.Service<RunPasskeyAuth>()("RunPasske
 }) {
   static readonly layer = this.toLayer(({ action, displayName }) =>
     Effect.promise(async () =>
-      action === "create-account"
-        ? authClient.register(displayName)
-        : action === "sign-in"
-          ? authClient.signIn()
-          : authClient.signOut(),
+      Match.value(action).pipe(
+        Match.when("create-account", async () => authClient.register(displayName)),
+        Match.when("sign-in", async () => authClient.signIn()),
+        Match.when("sign-out", async () => authClient.signOut()),
+        Match.exhaustive,
+      ),
     ).pipe(
       Effect.map((result) =>
         result.ok

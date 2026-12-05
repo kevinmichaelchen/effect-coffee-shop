@@ -63,7 +63,7 @@ export interface ToolDefinition {
 /** A tool the model may call, and how its arguments become an assistant turn. */
 interface Tool {
   readonly definition: ToolDefinition;
-  readonly toTurn: (args: unknown, text: string) => Option.Option<AssistantTurn>;
+  readonly toTurn: (args: Schema.JsonObject, text: string) => Option.Option<AssistantTurn>;
 }
 
 const emptyParameters = { type: "object", properties: {} };
@@ -160,9 +160,9 @@ const staffActions: ReadonlyArray<{
 const staffTools = (orders: readonly OrderTicket[]): readonly Tool[] =>
   staffActions.flatMap(({ action, name, description }) =>
     Array.match(
-      orders
-        .filter((order) => getOrderActions(order.status).some((option) => option.action === action))
-        .map((order) => order.id),
+      orders.flatMap((order) =>
+        getOrderActions(order.status).some((option) => option.action === action) ? [order.id] : [],
+      ),
       {
         onEmpty: () => [],
         onNonEmpty: (orderIds) => [

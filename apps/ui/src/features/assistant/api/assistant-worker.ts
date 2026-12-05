@@ -1,5 +1,16 @@
 import { BrowserWorker } from "@effect/platform-browser";
-import { Context, Effect, Layer, Option, PubSub, Ref, Schema, Stream } from "effect";
+import {
+  Context,
+  Data,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  PubSub,
+  Ref,
+  Schema,
+  Stream,
+} from "effect";
 import { WorkerPlatform } from "effect/workers/Worker";
 import type { ChatMessage } from "#features/assistant/lib/prompt.ts";
 import { type LocalModel, WorkerEvent, WorkerRequest } from "#features/assistant/lib/protocol.ts";
@@ -43,9 +54,10 @@ const acquireAssistantWorker = Effect.gen(function* () {
   const crashed = yield* Ref.make(Option.none<string>());
   const requestCount = yield* Ref.make(0);
   const publish = (event: WorkerEvent) =>
-    (event._tag === "Crashed" ? Ref.set(crashed, Option.some(event.message)) : Effect.void).pipe(
-      Effect.andThen(PubSub.publish(events, event)),
-    );
+    (Predicate.isTagged(event, "Crashed")
+      ? Ref.set(crashed, Option.some(event.message))
+      : Effect.void
+    ).pipe(Effect.andThen(PubSub.publish(events, event)));
   // The browser platform sends a close signal on release but never terminates a dedicated worker.
   const dedicated = yield* Effect.acquireRelease(
     Effect.sync(
@@ -113,7 +125,7 @@ const ask = <A>(
       yield* worker.send(request(id), transfer);
       const answer: Effect.Effect<A, AssistantError> = PubSub.take(subscription).pipe(
         Effect.flatMap((event) =>
-          event._tag === "Crashed"
+          Predicate.isTagged(event, "Crashed")
             ? Effect.fail(new AssistantError({ message: event.message }))
             : Option.getOrElse(pick(event, id), () => Effect.suspend(() => answer)),
         ),
@@ -127,9 +139,9 @@ export const loadModel = (slot: AssistantWorker["Service"], model: LocalModel) =
     slot,
     () => WorkerRequest.cases.Load.make({ model }),
     (event) =>
-      event._tag === "Loaded" && event.model === model
+      Predicate.isTagged(event, "Loaded") && event.model === model
         ? Option.some(Effect.void)
-        : event._tag === "FailedLoad" && event.model === model
+        : Predicate.isTagged(event, "FailedLoad") && event.model === model
           ? Option.some(Effect.fail(new AssistantError({ message: event.message })))
           : Option.none(),
   );
@@ -139,7 +151,7 @@ const answerFor =
   (event: WorkerEvent, id: string): Option.Option<Effect.Effect<string, AssistantError>> =>
     event._tag === tag && event.id === id
       ? Option.some(Effect.succeed(event.text))
-      : event._tag === "Failed" && event.id === id
+      : Predicate.isTagged(event, "Failed") && event.id === id
         ? Option.some(Effect.fail(new AssistantError({ message: event.message })))
         : Option.none();
 
@@ -169,13 +181,17 @@ export const transcribeSamples = (
 type WorkerNotice = Extract<WorkerEvent, { readonly _tag: "Progressed" | "Crashed" }>;
 
 const toNotice = (event: WorkerEvent): Option.Option<WorkerNotice> =>
-  event._tag === "Progressed" || event._tag === "Crashed" ? Option.some(event) : Option.none();
+  Predicate.isTagged(event, "Progressed") || Predicate.isTagged(event, "Crashed")
+    ? Option.some(event)
+    : Option.none();
 
 /** What the running worker tells the app: that it started, then each notice. */
-type WorkerLife =
-  | { readonly _tag: "Started" }
-  | { readonly _tag: "FailedToStart"; readonly message: string }
-  | WorkerNotice;
+type WorkerStart = Data.TaggedEnum<{
+  Started: {};
+  FailedToStart: { readonly message: string };
+}>;
+const WorkerStart = Data.taggedEnum<WorkerStart>();
+type WorkerLife = WorkerStart | WorkerNotice;
 
 /**
  * Runs the worker for as long as the stream is consumed: starts it, puts it in
@@ -191,7 +207,7 @@ export const runAssistantWorker: Stream.Stream<WorkerLife, never, AssistantWorke
     yield* Effect.acquireRelease(Ref.set(slot, Option.some(worker)), () =>
       Ref.set(slot, Option.none()),
     );
-    return Stream.succeed<WorkerLife>({ _tag: "Started" }).pipe(
+    return Stream.succeed<WorkerLife>(WorkerStart.Started()).pipe(
       Stream.concat(
         Stream.fromSubscription(notices).pipe(
           Stream.flatMap((event) =>
@@ -202,7 +218,9 @@ export const runAssistantWorker: Stream.Stream<WorkerLife, never, AssistantWorke
     );
   }).pipe(
     Effect.catch((error) =>
-      Effect.succeed(Stream.succeed<WorkerLife>({ _tag: "FailedToStart", message: error.message })),
+      Effect.succeed(
+        Stream.succeed<WorkerLife>(WorkerStart.FailedToStart({ message: error.message })),
+      ),
     ),
   ),
 );

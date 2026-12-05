@@ -1,8 +1,9 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
+  "extends": "./tools/baseline/fallow.jsonc",
   "entry": [
     "docs/architecture/render.mjs",
-    // Oxlint loads this plugin by path from oxlint.profiles.ts.
+    // Oxlint loads these plugins by path from .oxlintrc.json.
     "packages/tooling/oxlint-plugin-house.ts",
     "packages/tooling/oxlint-plugin-anti-slop.ts",
     "infra/alchemy/alchemy.run.ts",
@@ -19,19 +20,19 @@
     "packages/coffee/presentation/actions/src/**/*.test.ts",
   ],
   "rulePacks": ["packages/tooling/fallow/runtime-boundaries.jsonc"],
-  // Vendored code is kept byte-identical to upstream, unused helpers included.
-  "ignorePatterns": ["**/*.d.ts", "packages/tooling/vendor/**", "tools/oxlint/anti-slop/**"],
-  // A file the parser cannot handle is a silent blind spot, so the gate fails
-  // instead of skipping it.
-  "failOnParseError": true,
-  // `@effect/language-service` is the tsconfig plugin key that @effect/tsgo
-  // reads its Effect diagnostics settings from, not a package to install.
-  // `@varlock/1password-plugin` is loaded by `@plugin` in config/varlock/.env.1password.
-  // `@oxlint/plugins` is imported only by the vendored tools/oxlint/anti-slop.
+  // The kit's patterns first; vendored code is kept byte-identical to upstream, unused helpers included.
+  "ignorePatterns": [
+    "tools/baseline/**",
+    "tools/oxlint/anti-slop/**",
+    "**/*.d.ts",
+    "packages/tooling/vendor/**",
+  ],
+  // The kit's entries first. `@varlock/1password-plugin` is loaded by `@plugin`
+  // in config/varlock/.env.1password.
   "ignoreDependencies": [
-    "@effect-coffee-shop/web",
-    "@oxlint/plugins",
     "@effect/language-service",
+    "@oxlint/plugins",
+    "@effect-coffee-shop/web",
     "@varlock/1password-plugin",
   ],
   "ignoreBinaries": [],
@@ -126,7 +127,7 @@
           "patches/**",
           "apps/ui/scripts/**",
           "packages/tooling/**",
-          "**/oxlint.config.ts",
+          "oxfmt.config.ts",
           "**/vitest.config.ts",
           "**/vitest.setup.ts",
           "apps/ui/vite*.ts",

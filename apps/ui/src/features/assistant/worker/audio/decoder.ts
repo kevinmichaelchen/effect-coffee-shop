@@ -1,9 +1,10 @@
+import { Predicate } from "effect";
 import type { InferenceSession, Tensor } from "onnxruntime-web";
-import type { AudioOrt } from "./transcriber";
-import { required, disposeTensors } from "./ort";
+import type { AudioOrt } from "./transcriber.ts";
+import { required, disposeTensors } from "./ort.ts";
 
 const cacheDimension = (dim: number | string): number => {
-  if (typeof dim === "number") return dim;
+  if (Predicate.isNumber(dim)) return dim;
   if (dim === "batch_size") return 1;
   if (dim === "past_sequence_length") return 0;
   throw new Error(`Unexpected cache dimension ${dim}`);

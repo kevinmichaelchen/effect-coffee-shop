@@ -118,7 +118,4 @@ export const coffeeGenerations = (input: CoffeeDeployment) =>
           ),
         ),
     } satisfies CoffeeGenerations;
-  }).pipe(
-    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- Called from the Worker's entry point, which owns layer assembly; the digest needs no lifetime.
-    Effect.provide(Digest.layerWebCrypto),
-  );
+  }).pipe(Effect.provide(Digest.layerWebCrypto));

@@ -1,0 +1,67 @@
+/// Shared git hooks. A repo's `hk.pkl` amends hk's Config.pkl, imports this
+/// module and sets `hooks = baseline.hooks(commit)`, where `commit` is
+/// `baseline.commit` plus only the repo's own steps.
+/// There is no hosted CI: these hooks are the gate. Set up once with
+/// `mise install && hk install --mise`.
+///
+/// Commit checks see only the staged files (`{{files}}`), so untracked work in
+/// progress never fails a commit; the whole-program type check is the
+/// exception. Push runs the whole-repo `pnpm check`.
+module baseline
+
+import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Builtins.pkl"
+
+/// Never checked by a commit step: generated, or vendored byte-identical.
+vendored: Listing<String> = new {
+  "pnpm-lock.yaml"
+  "tools/baseline/**"
+  "tools/oxlint/anti-slop/**"
+}
+
+/// The commit steps, shared by the `pre-commit`, `check` and `fix` hooks.
+commit: Mapping<String, Config.Step> = new {
+  ["merge-conflict"] = (Builtins.check_merge_conflict) { exclude = vendored.toList() }
+  ["large-files"] = (Builtins.check_added_large_files) { exclude = vendored.toList() }
+  ["private-key"] = (Builtins.detect_private_key) { exclude = vendored.toList() }
+  ["format"] = (Builtins.oxfmt) {
+    exclude = vendored.toList()
+    check = "pnpm exec oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    check_diff = null
+    fix = "pnpm exec oxfmt --write --no-error-on-unmatched-pattern {{files}}"
+  }
+  // Type-aware with Effect's rules: `.oxlintrc.json` sets typeAware and typeCheck.
+  ["lint"] {
+    glob = List("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}")
+    exclude = vendored.toList()
+    check = "pnpm exec effect-tsgo oxlint --no-error-on-unmatched-pattern {{files}}"
+    fix = "pnpm exec effect-tsgo oxlint --fix --no-error-on-unmatched-pattern {{files}}"
+  }
+  // Whole-program by nature; it cannot take a file list.
+  ["typecheck"] {
+    check = "pnpm typecheck"
+  }
+}
+
+/// The hooks every repo runs, given its commit steps.
+function hooks(commit: Mapping<String, Config.Step>): Mapping<String, Config.Hook> = new {
+  ["pre-commit"] {
+    // The steps only read files, so nothing is stashed.
+    stash = "none"
+    steps = commit
+  }
+  ["pre-push"] {
+    steps {
+      ["check"] {
+        check = "pnpm check"
+      }
+    }
+  }
+  ["check"] {
+    steps = commit
+  }
+  ["fix"] {
+    fix = true
+    steps = commit
+  }
+}

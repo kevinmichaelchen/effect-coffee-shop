@@ -6,30 +6,34 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
+import * as Schema from "effect/Schema";
 
 const root = join(import.meta.dirname, "..");
 
 /** Asks pnpm, which reads pnpm-workspace.yaml, so this script needs no YAML parser. */
-const pnpmJson = <A>(args: ReadonlyArray<string>): A => {
+const pnpmJson = <S extends Schema.Codec<unknown, unknown>>(
+  schema: S,
+  args: ReadonlyArray<string>,
+): S["Type"] => {
   const result = spawnSync("pnpm", [...args, "--json"], { cwd: root, encoding: "utf8" });
   if (result.status !== 0) throw new Error(`pnpm ${args.join(" ")} failed: ${result.stderr}`);
-  return JSON.parse(result.stdout);
+  return Schema.decodeSync(Schema.fromJsonString(schema))(result.stdout);
 };
 
 /** Patch specs mapped to absolute patch paths. */
-const patchedDependencies = pnpmJson<Record<string, string>>([
+const patchedDependencies = pnpmJson(Schema.Record(Schema.String, Schema.String), [
   "config",
   "get",
   "patchedDependencies",
 ]);
 
-const versionOf = (packageJson: string): string => {
-  const installed: { readonly version: string } = JSON.parse(readFileSync(packageJson, "utf8"));
-  return installed.version;
-};
+const versionOf = (packageJson: string): string =>
+  Schema.decodeSync(Schema.fromJsonString(Schema.Struct({ version: Schema.String })))(
+    readFileSync(packageJson, "utf8"),
+  ).version;
 
 /** pnpm links dependencies into each workspace's node_modules, so ask the root, then each one. */
-const workspaces = pnpmJson<ReadonlyArray<{ readonly path: string }>>([
+const workspaces = pnpmJson(Schema.Array(Schema.Struct({ path: Schema.String })), [
   "ls",
   "--recursive",
   "--depth",
@@ -96,12 +100,16 @@ const status = (name: string, spec: string, file: string): string => {
     : `in use ${where} != ${patched}: not applied, and it no longer applies. Rebase or delete it.`;
 };
 
-const neededBy: Record<string, () => string> = {
-  "@alchemy.run/rivet": () =>
+const neededBy = new Map([
+  [
+    "@alchemy.run/rivet",
     "check by deleting the patch and running `pnpm --dir packages/coffee/server lint`: hosts/model/RivetDocker.ts passes a Docker.Swarm as the control plane's context",
-  "@yielded/auth-persistence": () =>
+  ],
+  [
+    "@yielded/auth-persistence",
     "check by deleting the patch and running `pnpm --dir packages/coffee/auth test`: passkey registration answers 503 while the bug remains",
-};
+  ],
+]);
 
 for (const [spec, file] of Object.entries(patchedDependencies)) {
   const name = spec.slice(0, spec.lastIndexOf("@"));
@@ -110,7 +118,7 @@ for (const [spec, file] of Object.entries(patchedDependencies)) {
       spec,
       `  ${relative(root, file)}`,
       `  ${status(name, spec, file)}`,
-      `  still needed? ${neededBy[name]?.() ?? "no check defined"}`,
+      `  still needed? ${neededBy.get(name) ?? "no check defined"}`,
       "",
     ].join("\n"),
   );

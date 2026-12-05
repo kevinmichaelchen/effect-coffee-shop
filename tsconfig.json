@@ -1,0 +1,6 @@
+{
+  "extends": "./tools/baseline/tsconfig.json",
+  // Each workspace extends this file; the root itself checks only its own config files.
+  "compilerOptions": { "types": ["node"] },
+  "include": ["*.ts", "patches/*.ts"]
+}

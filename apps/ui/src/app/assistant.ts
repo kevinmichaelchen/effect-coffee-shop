@@ -1,4 +1,4 @@
-import { Option } from "effect";
+import { Match, Option, Predicate } from "effect";
 import { type AssistantState, isReady, LocalModelStatus } from "#features/assistant/lib/state.ts";
 import type { LocalModel } from "#features/assistant/lib/protocol.ts";
 import type { AssistantRequest, AssistantTurn } from "#features/assistant/lib/tools.ts";
@@ -24,7 +24,7 @@ const loading = LocalModelStatus.cases.Loading.make({ loaded: 0, total: 0 });
 // LOADING
 
 export const enableAssistant = (model: Model): Return =>
-  model.assistant.text._tag === "Loading" || isReady(model.assistant.text)
+  Predicate.isTagged(model.assistant.text, "Loading") || isReady(model.assistant.text)
     ? { model }
     : { model: withAssistant(model, { error: Option.none() }), commands: [DetectWebGpu.make()] };
 
@@ -49,7 +49,7 @@ export const receiveWorkerStarted = (model: Model): Return => ({
 
 export const enableVoice = (model: Model): Return =>
   isReady(model.assistant.text) &&
-  model.assistant.voice._tag !== "Loading" &&
+  !Predicate.isTagged(model.assistant.voice, "Loading") &&
   !isReady(model.assistant.voice)
     ? {
         model: setStatus(model, "voice", loading),
@@ -63,10 +63,9 @@ export const receiveProgress = (
   loaded: number,
   total: number,
 ): Return => ({
-  model:
-    statusOf(model, which)._tag === "Loading"
-      ? setStatus(model, which, LocalModelStatus.cases.Loading.make({ loaded, total }))
-      : model,
+  model: Predicate.isTagged(statusOf(model, which), "Loading")
+    ? setStatus(model, which, LocalModelStatus.cases.Loading.make({ loaded, total }))
+    : model,
 });
 
 export const receiveLoaded = (model: Model, which: LocalModel): Return => ({
@@ -89,7 +88,7 @@ export const receiveCrash = (model: Model, message: string): Return => ({
 // ASKING
 
 const requestFor = (model: Model): AssistantRequest => ({
-  page: model.route._tag === "Staff" ? "staff" : "shop",
+  page: Predicate.isTagged(model.route, "Staff") ? "staff" : "shop",
   prompt: model.assistant.prompt.trim(),
   menu: menuOf(model),
   draft: Option.map(composerFor(menuOf(model), model.draft), ({ draft }) => draft),
@@ -131,7 +130,7 @@ export const receiveTurn = (model: Model, requestId: number, turn: AssistantTurn
     turn: Option.some(turn),
     undo: Option.none(),
   });
-  if (turn._tag !== "UpdatedDraft") return { model: settled };
+  if (!Predicate.isTagged(turn, "UpdatedDraft")) return { model: settled };
   const before = Option.map(composerFor(menuOf(model), model.draft), ({ draft }) => draft);
   return {
     model: withAssistant(
@@ -205,11 +204,11 @@ export const receiveMicrophone = (model: Model): Return => ({
 
 /** Stopping while still asking for the microphone cancels; otherwise it transcribes. */
 export const stopRecording = (model: Model): Return =>
-  model.assistant.recording === "acquiring"
-    ? { model: withAssistant(model, { recording: "idle" }) }
-    : model.assistant.recording === "recording"
-      ? transcribe(model)
-      : { model };
+  Match.value(model.assistant.recording).pipe(
+    Match.when("acquiring", (): Return => ({ model: withAssistant(model, { recording: "idle" }) })),
+    Match.when("recording", () => transcribe(model)),
+    Match.orElse((): Return => ({ model })),
+  );
 
 /** Each recording gets an id, so a transcript that outlived its recording is recognized. */
 const transcribe = (model: Model): Return => {

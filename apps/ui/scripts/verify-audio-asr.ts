@@ -4,7 +4,7 @@ import * as ort from "onnxruntime-node";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { loadAudioTranscriber } from "../src/features/assistant/worker/audio/transcriber";
+import { loadAudioTranscriber } from "../src/features/assistant/worker/audio/transcriber.ts";
 
 const modelBaseUrl = "https://huggingface.co/LiquidAI/LFM3-Audio-2B-ONNX/resolve/main";
 const cache = join(homedir(), ".cache", "lfm3-audio");

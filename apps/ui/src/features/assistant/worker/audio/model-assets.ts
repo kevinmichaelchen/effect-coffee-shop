@@ -1,6 +1,6 @@
 import { Tokenizer } from "@huggingface/tokenizers";
 import { Option, Schema } from "effect";
-import type { AudioTranscriberOptions } from "./transcriber";
+import type { AudioTranscriberOptions } from "./transcriber.ts";
 
 /** A tokenizer config file: a JSON object whose leaves Tokenizer validates itself. */
 const TokenizerObject = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));

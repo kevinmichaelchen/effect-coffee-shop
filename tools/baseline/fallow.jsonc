@@ -1,0 +1,13 @@
+{
+  "$schema": "../../node_modules/fallow/schema.json",
+  "minimumVersion": "3.53.0",
+  // Objects merge into a repo's config; arrays replace, so an overlay that sets one repeats these entries.
+  "rules": { "package-cycles": "error", "re-export-cycles": "error" },
+  // A file the parser cannot read is a silent blind spot, so the run fails instead.
+  "failOnParseError": true,
+  // Vendored byte-identical; checked where it is maintained.
+  "ignorePatterns": ["tools/baseline/**", "tools/oxlint/anti-slop/**"],
+  // @effect/tsgo reads its settings from the `@effect/language-service` tsconfig plugin;
+  // the ignored anti-slop rules import @oxlint/plugins.
+  "ignoreDependencies": ["@effect/language-service", "@oxlint/plugins"],
+}

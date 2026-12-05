@@ -1,4 +1,4 @@
-import { Effect, Option, PubSub, Ref } from "effect";
+import { Effect, Option, Predicate, PubSub, Ref } from "effect";
 import { describe, expect, test } from "vitest";
 import { type AssistantWorker, generateReply } from "#features/assistant/api/assistant-worker.ts";
 import type { WorkerEvent, WorkerRequest } from "#features/assistant/lib/protocol.ts";
@@ -20,9 +20,10 @@ const withWorker = <A, E>(
     const sent = yield* Ref.make<ReadonlyArray<WorkerRequest>>([]);
     const requestCount = yield* Ref.make(0);
     const publish = (event: WorkerEvent) =>
-      (event._tag === "Crashed" ? Ref.set(crashed, Option.some(event.message)) : Effect.void).pipe(
-        Effect.andThen(PubSub.publish(events, event)),
-      );
+      (Predicate.isTagged(event, "Crashed")
+        ? Ref.set(crashed, Option.some(event.message))
+        : Effect.void
+      ).pipe(Effect.andThen(PubSub.publish(events, event)));
     const send = (request: WorkerRequest) =>
       Ref.update(sent, (requests) => [...requests, request]).pipe(
         Effect.andThen(Effect.forEach(answer(request), publish, { discard: true, concurrency: 1 })),
@@ -49,7 +50,8 @@ describe("assistant worker requests", () => {
   test("an answer for this request resolves it", async () => {
     const reply = await Effect.runPromise(
       withWorker(
-        (request) => (request._tag === "Generate" ? [replied(request.id, "hello")] : []),
+        (request) =>
+          Predicate.isTagged(request, "Generate") ? [replied(request.id, "hello")] : [],
         (slot) => ask(slot),
       ),
     );
@@ -60,7 +62,7 @@ describe("assistant worker requests", () => {
     const reply = await Effect.runPromise(
       withWorker(
         (request) =>
-          request._tag === "Generate"
+          Predicate.isTagged(request, "Generate")
             ? [
                 { _tag: "Progressed", model: "text", loaded: 1, total: 2 },
                 replied("someone-else", "wrong"),
@@ -77,7 +79,7 @@ describe("assistant worker requests", () => {
     const error = await Effect.runPromise(
       withWorker(
         (request) =>
-          request._tag === "Generate"
+          Predicate.isTagged(request, "Generate")
             ? [{ _tag: "Failed", id: request.id, message: "no model" }]
             : [],
         (slot) => Effect.flip(ask(slot)),

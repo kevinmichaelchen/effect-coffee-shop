@@ -39,8 +39,9 @@ Code style for agents:
   `Effect.tryPromise` only to translate a rejection into a typed domain error.
 - Prefer tagged unions, schema decoders, `Option`/`Result`, and Effect error
   channels over sentinel strings and defensive object spelunking.
-- Lint lives in the two profiles in `packages/tooling/oxlint.profiles.ts`;
-  change a profile instead of adding per-workspace Oxlint configs.
+- Lint lives in the root `.oxlintrc.json`, an overlay on the baseline kit in
+  `tools/baseline/` (vendored byte-identical; never edit it). Scope rules with
+  its `overrides` instead of adding per-workspace Oxlint configs.
 - Big, deep modules are welcome. Do not split files or functions just to satisfy
   a tool; Fallow's "split" refactoring targets are advisory.
 - Fallow owns architecture: zones and allowed imports live in `.fallowrc.jsonc`,
@@ -68,7 +69,7 @@ Design principles:
 - Keep shared code provider-neutral. Only host adapters (`src/adapters/`) and
   composition roots (the server's `src/hosts/`, and `infra/`) may import a
   provider or declare concrete infrastructure (databases, secret stores,
-  buckets); `cloudProviders` in the backend Oxlint profile enforces the list.
+  buckets); the provider-neutral `no-restricted-imports` override in `.oxlintrc.json` enforces the list.
   In `src/hosts/`, `edge/` holds where requests are served, `model/` where the
   domain model runs, and each Worker beside them combines one of each. Shared
   code asks for capabilities (`SqlClient`, `Config`, a small Effect service),

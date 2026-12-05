@@ -1,0 +1,82 @@
+{
+  "$schema": "../../node_modules/@effect/tsgo/oxlint-schema.json",
+  // Run through `effect-tsgo oxlint`, which hosts Effect's rules (`effecttsgo/*`) on tsrs types.
+  "extends": ["../../node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
+  "options": { "typeAware": true, "typeCheck": true, "reportUnusedDisableDirectives": "error" },
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "jsPlugins": [
+    { "name": "anti-slop", "specifier": "../oxlint/anti-slop/index.ts" },
+    { "name": "anti-slop-effect", "specifier": "../oxlint/anti-slop/effect/index.ts" }
+  ],
+  "rules": {
+    // Effect's "warning" diagnostics fail like errors; its suggestions stay advisory warnings.
+    "effecttsgo/duplicate-package": "error",
+    "effecttsgo/effect-fn-iife": "error",
+    "effecttsgo/effect-gen-uses-adapter": "error",
+    "effecttsgo/effect-in-failure": "error",
+    "effecttsgo/effect-in-void-success": "error",
+    "effecttsgo/experimental-api-usage": "error",
+    "effecttsgo/generic-effect-services": "error",
+    "effecttsgo/global-error-in-effect-catch": "error",
+    "effecttsgo/global-error-in-effect-failure": "error",
+    "effecttsgo/layer-merge-all-with-dependencies": "error",
+    "effecttsgo/lazy-promise-in-effect-sync": "error",
+    "effecttsgo/multiple-effect-provide": "error",
+    "effecttsgo/obsolete-match-import": "error",
+    "effecttsgo/obsolete-schema-import": "error",
+    "effecttsgo/outdated-api": "error",
+    "effecttsgo/promise-in-effect-success": "error",
+    "effecttsgo/return-effect-in-gen": "error",
+    "effecttsgo/schema-class-missing-brand": "error",
+    "effecttsgo/schema-class-object-literal": "error",
+    "effecttsgo/scope-in-layer-effect": "error",
+    "effecttsgo/unknown-in-effect-catch": "error",
+    "effecttsgo/unsafe-effect-type-assertion": "error",
+    "effecttsgo/unstable-api-usage": "error",
+    // The categories above would enable this default-off rule; entry points and tests provide layers locally by design.
+    "effecttsgo/strict-effect-provide": "off",
+    // Type-aware TypeScript rules: unsafe escape hatches and unhandled promises.
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/consistent-type-imports": "error",
+    "oxc/no-accumulating-spread": "error",
+    // dmmulroy/anti-slop: every rule on, except two.
+    "anti-slop/no-array-filter-map": "error",
+    "anti-slop/no-chained-type-assertions": "error",
+    // Off: with exactOptionalPropertyTypes, `...(x === undefined ? {} : { x })` omits an optional key without mutation.
+    "anti-slop/no-conditional-empty-object-spread": "off",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-module-mocking": "error",
+    "anti-slop/no-object-parameters": "error",
+    "anti-slop/no-reduce-accumulator-copy": "error",
+    "anti-slop/no-reflect-apply": "error",
+    "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-runtime-typeof": "error",
+    "anti-slop/no-shape-in-symbol-names": "error",
+    "anti-slop/no-unknown-parameters": "error",
+    "anti-slop/no-unknown-returns": "error",
+    "anti-slop/no-unknown-type-aliases": "error",
+    "anti-slop/no-unsafe-dictionary-type": "error",
+    "anti-slop/no-widen-then-assert": "error",
+    // Off: a blank-line style rule; layout is oxfmt's job.
+    "anti-slop/require-readable-spacing": "off",
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "anti-slop-effect/no-manual-effect-error-tag": "error",
+    "anti-slop-effect/no-manual-tag-comparison": "error",
+    "anti-slop-effect/no-manual-tagged-construction": "error",
+    "anti-slop-effect/no-service-constructor-imports": "error",
+    "anti-slop-effect/prefer-effect-match": "error"
+  },
+  // Vendored byte-identical code is linted where it is maintained.
+  "ignorePatterns": ["**/dist/**", "**/.alchemy/**", "tools/baseline/**", "tools/oxlint/anti-slop/**"]
+}

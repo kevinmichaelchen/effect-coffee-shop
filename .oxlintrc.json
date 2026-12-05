@@ -1,0 +1,469 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  // The shared rules live in the baseline kit; this file adds only the coffee shop's.
+  // Run through `effect-tsgo --tsrs-lint oxlint`. File and function size are not linted:
+  // deep modules are preferred, and Fallow health watches complexity instead.
+  // Effect's strict preset raises every recommended Effect diagnostic to an error.
+  "extends": [
+    "./tools/baseline/oxlintrc.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/strict.json"
+  ],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node", "vitest"],
+  "jsPlugins": [
+    // Local rules for AGENTS.md bans that no published plugin covers.
+    { "name": "house", "specifier": "./packages/tooling/oxlint-plugin-house.ts" },
+    // Rules vendored from k-mistele/anti-slop; rule-sources.json records every rule source.
+    { "name": "anti-slop-kyle", "specifier": "./packages/tooling/oxlint-plugin-anti-slop.ts" }
+  ],
+  "options": {
+    "typeAware": true,
+    "typeCheck": true,
+    "maxWarnings": 0,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "rules": {
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/no-generated-empty-object-type": "error",
+    // Control flow the type checker can prove.
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/strict-boolean-expressions": "error",
+    "typescript/promise-function-async": "error",
+    "typescript/restrict-template-expressions": "error",
+    "typescript/no-import-type-side-effects": "error",
+
+    // Opt-in Effect rules beyond the strict preset. Library-publishing rules
+    // (api-stability-leak, missing-pipeable-signature) and native-helper
+    // preferences (prefer-effect-array/string/record) stay off.
+    "effecttsgo/deterministic-keys": "error",
+    "effecttsgo/effect-do-notation": "error",
+    "effecttsgo/extends-native-error": "error",
+    "effecttsgo/global-console-in-effect": "error",
+    "effecttsgo/global-date-in-effect": "error",
+    "effecttsgo/global-fetch-in-effect": "error",
+    "effecttsgo/global-json": "error",
+    "effecttsgo/global-json-in-effect": "error",
+    "effecttsgo/global-random-in-effect": "error",
+    "effecttsgo/global-timers-in-effect": "error",
+    "effecttsgo/crypto-random-uuid-in-effect": "error",
+    "effecttsgo/process-env-in-effect": "error",
+    "effecttsgo/instance-of-schema": "error",
+    "effecttsgo/any-unknown-in-error-context": "error",
+    "effecttsgo/missing-concurrency-option": "error",
+    "effecttsgo/missing-effect-service-dependency": "error",
+    "effecttsgo/nested-effect-gen-yield": "error",
+    "effecttsgo/new-promise": "error",
+    "effecttsgo/prefer-schema-tagged-error": "error",
+    "effecttsgo/prefer-schema-type-property": "error",
+    "effecttsgo/schema-sync": "error",
+    "effecttsgo/schema-union-of-literals": "error",
+    "effecttsgo/service-not-as-class": "error",
+    "effecttsgo/unnecessary-arrow-block": "error",
+    "effecttsgo/effect-try-without-catch": "error",
+    "effecttsgo/type-union-to-schema-union": "error",
+    "effecttsgo/map-map-error-to-map-both": "error",
+    "effecttsgo/provide-merge-all-to-array": "error",
+
+    // AGENTS.md: no `in`, `instanceof` or classic `for (...)` loops.
+    "house/no-in-operator": "error",
+    "house/no-instanceof": "error",
+    "house/no-classic-for-loop": "error",
+
+    // Kyle Mistele's anti-slop additions (vendored).
+    "anti-slop-kyle/max-ternary-depth": ["error", { "maxDepth": 2 }],
+    "anti-slop-kyle/no-reprovide-ambient-service": "error",
+    "anti-slop-kyle/prefer-tagged-error-handling": "error",
+
+    // AGENTS.md: no imperative bit-twiddling or counters.
+    "no-bitwise": "error",
+    "no-plusplus": "error",
+    "no-param-reassign": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "eqeqeq": "error",
+
+    // Effect and Effect UI idioms that these suspicious rules misread:
+    // `_tag` discriminants, and Elm-style `message`/`model` re-binding.
+    "no-underscore-dangle": "off",
+    "no-shadow": "off",
+    // Conflicts with Effect's `return yield* new Err()` guard idiom.
+    "typescript/consistent-return": "off",
+
+    "vitest/no-focused-tests": "error",
+    "vitest/expect-expect": "off",
+    "vitest/no-standalone-expect": [
+      "error",
+      {
+        "additionalTestBlockFunctions": [
+          "it.effect",
+          "it.live",
+          "it.scoped",
+          "it.scopedLive",
+          "test"
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/test/**/*.ts",
+        "**/testing/**/*.ts",
+        "**/test-support.ts"
+      ],
+      "rules": {
+        // Assertions and fakes spell the expected wire shape, `_tag` included.
+        "anti-slop-effect/no-manual-tagged-construction": "off",
+        // Fixtures decode literals and stored JSON synchronously; a failure is
+        // a broken fixture, and an Effect channel would only add noise.
+        "effecttsgo/schema-sync": "off",
+        // Miniflare's binding proxies (D1Database and friends) implement the
+        // workers-types classes structurally, never through their constructors.
+        "typescript/no-unsafe-class-instance-assignment": "off",
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "only",
+            "message": "Focused tests must not be committed, including Effect test wrappers."
+          }
+        ]
+      }
+    },
+    {
+      // Codecs whose callers have no Effect context: request headers, transport
+      // view projections, the module-level menu, money arithmetic, the passkey
+      // SQL port's synchronous callbacks, `postMessage` and the patch checker run outside an
+      // Effect. An Effect-based codec would put an error channel on an API
+      // those callers cannot await, so the sync codecs stay here.
+      "files": [
+        "**/coffee/domain/src/Money.ts",
+        "**/coffee/domain/src/Menu/Menu.ts",
+        "**/coffee/application/src/contracts.ts",
+        "**/coffee/application/src/ActorHeader.ts",
+        "**/coffee/auth/src/persistence/live.ts",
+        "**/features/assistant/api/assistant-worker.ts",
+        "**/features/assistant/worker/assistant.worker.ts",
+        "**/vitest.config.ts",
+        "patches/check.ts"
+      ],
+      "rules": { "effecttsgo/schema-sync": "off" }
+    },
+    {
+      // Backend packages also enforce the house Effect style from AGENTS.md
+      // (no try/catch, no imperative loops, Effect services over globals, ...).
+      // Its anti-slop snapshot is replaced by the kit's vendored anti-slop, and
+      // AGENTS.md prefers Effect.promise unless a rejection is a typed domain error,
+      // so those rules are left out here.
+      "files": ["**/*.{ts,tsx,mts,cts,js,mjs}"],
+      "excludeFiles": [
+        "**/apps/ui/**",
+        "**/packages/ui-kit/**",
+        // Standalone Node maintenance scripts, not Effect programs.
+        "docs/architecture/render.mjs",
+        "patches/check.ts"
+      ],
+      "jsPlugins": [{ "name": "effect", "specifier": "@enfect/oxlint" }],
+      "rules": {
+        "effect/no-unsupported-tailwind-spacing": "error",
+        "effect/avoid-try-catch": "error",
+        "effect/prefer-match-over-switch": "error",
+        "effect/imperative-loops": "error",
+        "effect/avoid-data-tagged-error": "error",
+        "effect/avoid-direct-json": "error",
+        "effect/avoid-option-getorthrow": "error",
+        "effect/avoid-process-env": "error",
+        "effect/use-random-service": "error",
+        "effect/effect-run-in-body": "error",
+        "effect/use-console-service": "error",
+        "effect/use-filesystem-service": "error",
+        "effect/use-path-service": "error",
+        "effect/use-command-executor-service": "error",
+        "effect/use-http-client-service": "error",
+        "effect/avoid-platform-coupling": "error",
+        "effect/avoid-node-imports": "error",
+        "effect/avoid-any": "error",
+        "effect/avoid-object-type": "error",
+        "effect/avoid-ts-ignore": "error",
+        "effect/avoid-mutable-state": "error",
+        "effect/avoid-schema-suffix": "error",
+        "effect/avoid-non-null-assertion": "error",
+        "effect/prefer-option-over-null": "error",
+        "effect/casting-awareness": "error",
+        "effect/use-clock-service": "error",
+        "effect/avoid-native-fetch": "error",
+        "effect/avoid-react-hooks": "error",
+        "effect/avoid-sync-fs": "error",
+        "effect/avoid-untagged-errors": "error",
+        "effect/prefer-arr-sort": "error",
+        "effect/context-tag-extends": "error",
+        "effect/throw-in-effect-gen": "error",
+        "effect/prefer-effect-fn": "error",
+        "effect/yield-in-for-loop": "error",
+        "effect/avoid-expect-in-if": "error",
+        "effect/avoid-yield-ref": "error",
+        "effect/effect-catchall-default": "error",
+        "effect/no-cause-in-http-response": "error",
+        "effect/avoid-direct-tag-checks": "error",
+        "effect/vm-in-wrong-file": "error",
+        "effect/use-temp-file-scoped": "error",
+        "effect/avoid-native-object-helpers": "error",
+        "effect/prefer-array-fromoption-over-option-match-empty": "error",
+        "effect/no-length-comparison": "error",
+        "effect/no-effect-ignore-then-as": "error",
+        "effect/prefer-namespace-imports": "error",
+        "effect/prefer-effect-is": "error",
+        "effect/prefer-duration-constructors": "error",
+        "effect/prefer-arr-match": "error",
+        "effect/prefer-redacted-config": "error",
+        "effect/require-schema-type-alias": "error",
+        "effect/require-filter-metadata": "error",
+        "effect/require-is-prefix-for-boolean-schema-field": "error",
+        "effect/maybe-prefix-requires-option": "error",
+        "effect/require-effect-concurrency": "error",
+        "effect/no-barrel-imports": "error",
+        "effect/no-opaque-instance-fields": "error",
+        "anti-slop/no-conditional-empty-object-spread": "error",
+        "house/mcp-tool-name-snake-case": "error",
+        "house/no-boundary-contracts-in-domain": "error",
+        "house/no-new-date-in-core": "error",
+        "house/no-effect-call-in-effect-arg": "error",
+        "house/no-inline-runtime-provide": "error",
+        "house/no-model-overlay-cast": "error",
+        "house/no-nested-effect-gen": "error",
+        "house/no-string-sentinel-const": "error"
+      }
+    },
+    {
+      // Shared code is provider-neutral (AGENTS.md design principles).
+      "files": ["**/coffee/**", "**/http-routing/**", "**/turbo-cache/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@alchemy.run/aws",
+                  "@alchemy.run/aws/**",
+                  "@alchemy.run/cloudflare",
+                  "@alchemy.run/cloudflare/**",
+                  "@alchemy.run/docker",
+                  "@alchemy.run/docker/**",
+                  "@alchemy.run/rivet",
+                  "@alchemy.run/rivet/**",
+                  "@alchemy.run/domain/Cloudflare",
+                  "@alchemy.run/domain/Rivet",
+                  "@alchemy.run/domain/EffectCluster",
+                  "@cloudflare/*",
+                  "@effect/sql-d1",
+                  "@effect/sql-d1/**",
+                  "@effect/sql-pg",
+                  "@effect/sql-pg/**",
+                  "cloudflare:*"
+                ],
+                "message": "Shared code is provider-neutral. Ask for a capability (SqlClient, Config, a small Effect service) and provide it from a host adapter (`src/adapters/`), the server's `src/hosts/`, or `infra/`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The portable core is also runtime-agnostic: the domain declares services
+      // and the server or infra provides the platform.
+      "files": ["**/coffee/domain/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["node:*", "bun", "bun:*"],
+                "message": "Core code is runtime-agnostic. Use Effect services (FileSystem, Path, Crypto, HttpClient) and provide the platform at the server or infra boundary."
+              },
+              {
+                "group": [
+                  "@effect/platform-*",
+                  "@effect/platform-*/**",
+                  "@effect/sql-*",
+                  "@effect/sql-*/**"
+                ],
+                "message": "The domain declares services; platform and SQL adapters are provided by the server or infra."
+              },
+              {
+                "group": [
+                  "@alchemy.run/aws",
+                  "@alchemy.run/aws/**",
+                  "@alchemy.run/cloudflare",
+                  "@alchemy.run/cloudflare/**",
+                  "@alchemy.run/docker",
+                  "@alchemy.run/docker/**",
+                  "@alchemy.run/rivet",
+                  "@alchemy.run/rivet/**",
+                  "@alchemy.run/domain/Cloudflare",
+                  "@alchemy.run/domain/Rivet",
+                  "@alchemy.run/domain/EffectCluster",
+                  "@cloudflare/*",
+                  "cloudflare:*"
+                ],
+                "message": "Shared code is provider-neutral. Ask for a capability (SqlClient, Config, a small Effect service) and provide it from a host adapter (`src/adapters/`), the server's `src/hosts/`, or `infra/`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/coffee/application/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["node:*", "bun", "bun:*"],
+                "message": "Core code is runtime-agnostic. Use Effect services (FileSystem, Path, Crypto, HttpClient) and provide the platform at the server or infra boundary."
+              },
+              {
+                "group": [
+                  "@alchemy.run/aws",
+                  "@alchemy.run/aws/**",
+                  "@alchemy.run/cloudflare",
+                  "@alchemy.run/cloudflare/**",
+                  "@alchemy.run/docker",
+                  "@alchemy.run/docker/**",
+                  "@alchemy.run/rivet",
+                  "@alchemy.run/rivet/**",
+                  "@alchemy.run/domain/Cloudflare",
+                  "@alchemy.run/domain/Rivet",
+                  "@alchemy.run/domain/EffectCluster",
+                  "@cloudflare/*",
+                  "@effect/sql-d1",
+                  "@effect/sql-d1/**",
+                  "@effect/sql-pg",
+                  "@effect/sql-pg/**",
+                  "cloudflare:*"
+                ],
+                "message": "Shared code is provider-neutral. Ask for a capability (SqlClient, Config, a small Effect service) and provide it from a host adapter (`src/adapters/`), the server's `src/hosts/`, or `infra/`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/coffee/presentation/actions/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["node:*", "bun", "bun:*"],
+                "message": "Core code is runtime-agnostic. Use Effect services (FileSystem, Path, Crypto, HttpClient) and provide the platform at the server or infra boundary."
+              },
+              {
+                "group": [
+                  "@cloudflare/workers-types",
+                  "effect/ai",
+                  "effect/ai/**",
+                  "effect/unstable/ai",
+                  "effect/unstable/ai/**"
+                ],
+                "message": "Actions are transport-neutral. Cloudflare bindings and AI toolkits belong to the presentation adapters."
+              },
+              {
+                "group": [
+                  "@alchemy.run/aws",
+                  "@alchemy.run/aws/**",
+                  "@alchemy.run/cloudflare",
+                  "@alchemy.run/cloudflare/**",
+                  "@alchemy.run/docker",
+                  "@alchemy.run/docker/**",
+                  "@alchemy.run/rivet",
+                  "@alchemy.run/rivet/**",
+                  "@alchemy.run/domain/Cloudflare",
+                  "@alchemy.run/domain/Rivet",
+                  "@alchemy.run/domain/EffectCluster",
+                  "@cloudflare/*",
+                  "@effect/sql-d1",
+                  "@effect/sql-d1/**",
+                  "@effect/sql-pg",
+                  "@effect/sql-pg/**",
+                  "cloudflare:*"
+                ],
+                "message": "Shared code is provider-neutral. Ask for a capability (SqlClient, Config, a small Effect service) and provide it from a host adapter (`src/adapters/`), the server's `src/hosts/`, or `infra/`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The only backend files that may name a provider.
+      "files": ["**/src/adapters/**", "**/coffee/server/src/hosts/**"],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    {
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/test/**/*.ts",
+        "**/testing/**/*.ts",
+        "**/test-support.ts"
+      ],
+      "rules": { "effect/avoid-process-env": "off", "no-restricted-imports": "off" }
+    },
+    {
+      // The plugin adapts Oxlint's ESTree, whose fields are nullable and
+      // whose literals are discriminated by `typeof`.
+      "files": ["**/oxlint-plugin-house.ts"],
+      "rules": {
+        "effect/prefer-option-over-null": "off",
+        "effect/prefer-effect-is": "off",
+        "anti-slop/no-runtime-typeof": "off"
+      }
+    },
+    {
+      // The Effect pipeline-shape rules cover the coffee packages and
+      // http-routing; the cache service and infra programs are exempt.
+      "files": ["**/turbo-cache/**", "**/infra/**"],
+      "rules": { "house/no-inline-runtime-provide": "off", "house/no-nested-effect-gen": "off" }
+    },
+    {
+      // UI packages: shipped code logs through Effect or not at all, and
+      // stylesheets are imported for their side effects.
+      "files": ["**/apps/ui/**", "**/packages/ui-kit/**"],
+      "rules": {
+        "no-console": "error",
+        "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }]
+      }
+    },
+    {
+      // Pele and the ornament library load untyped from an isolated tool install
+      // outside the workspace (see README.md), so their results are `any`.
+      "files": ["docs/architecture/render.mjs"],
+      "rules": {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off"
+      }
+    },
+    {
+      // Local verification scripts report to the terminal.
+      "files": ["**/apps/ui/scripts/**"],
+      "rules": { "no-console": "off" }
+    }
+  ],
+  // The kit's patterns first; vendored code stays byte-identical to upstream.
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/.alchemy/**",
+    "tools/baseline/**",
+    "tools/oxlint/anti-slop/**",
+    "**/vendor/**"
+  ]
+}

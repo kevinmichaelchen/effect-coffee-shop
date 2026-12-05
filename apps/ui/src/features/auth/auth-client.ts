@@ -3,6 +3,7 @@ import { PasskeyBrowser, layer as passkeyBrowserLayer } from "@yielded/auth-simp
 import { CoffeeAuthApi, Registration } from "@effect-coffee-shop/coffee-auth/contract";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -38,7 +39,7 @@ const signIn = Effect.fn("CoffeeAuth.signIn")(function* () {
     .completeSignIn({ flowId: response.flowId, response: Redacted.value(response.response) })
     .pipe(
       Effect.filterOrFail(
-        (result) => result._tag === "Authenticated",
+        (result) => Predicate.isTagged(result, "Authenticated"),
         () => new AuthenticationIncomplete(),
       ),
     );
@@ -73,10 +74,9 @@ const run = async <E extends { readonly _tag: string }>(
         onSuccess: () => ({ ok: true, message: "" }),
         onFailure: (error) => ({
           ok: false,
-          message:
-            error._tag === "SchemaError"
-              ? "Enter a name between 1 and 80 characters."
-              : "Sign-in could not be completed. If you just created a passkey, choose Sign in to finish.",
+          message: Predicate.isTagged(error, "SchemaError")
+            ? "Enter a name between 1 and 80 characters."
+            : "Sign-in could not be completed. If you just created a passkey, choose Sign in to finish.",
         }),
       }),
     ),

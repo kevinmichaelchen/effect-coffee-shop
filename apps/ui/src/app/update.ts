@@ -1,4 +1,4 @@
-import { Equal, Option, Schema } from "effect";
+import { Equal, Option, Predicate, Schema } from "effect";
 import type { Command, Component } from "effect/ui";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { toggledTheme } from "@effect-coffee-shop/ui-kit/components/theme";
@@ -101,7 +101,8 @@ const userIdOf = (model: Model): Option.Option<string> => {
 };
 
 const wantsMenu = (model: Model): boolean =>
-  (model.route._tag === "Shop" || model.route._tag === "McpLogin") && menuOf(model).length === 0;
+  (Predicate.isTagged(model.route, "Shop") || Predicate.isTagged(model.route, "McpLogin")) &&
+  menuOf(model).length === 0;
 
 const withMenuFetch = (result: Return): Return =>
   wantsMenu(result.model) ? withCommands(result, FetchMenu.make()) : result;
@@ -160,7 +161,7 @@ const withoutOverlays = (model: Model): Model => ({
 
 /** Signed-in visitors on the MCP login page continue straight to authorization. */
 const continueMcp = (result: Return): Return =>
-  result.model.route._tag === "McpLogin" && viewerOf(result.model).kind !== "anonymous"
+  Predicate.isTagged(result.model.route, "McpLogin") && viewerOf(result.model).kind !== "anonymous"
     ? withCommands(result, loadMcpAuthorize())
     : result;
 
@@ -195,14 +196,14 @@ const afterAuth = (model: Model, action: AuthAction): Return => {
   const signedOut: Model =
     action === "sign-out" ? { ...model, viewer: AsyncResult.success(anonymousViewer) } : model;
   const cleared: Model = { ...withoutAccountState(signedOut), pendingAuth: Option.none() };
-  return action !== "sign-out" && cleared.route._tag === "McpLogin"
+  return action !== "sign-out" && Predicate.isTagged(cleared.route, "McpLogin")
     ? { model: cleared, commands: [loadMcpAuthorize()] }
     : { model: cleared, commands: [FetchViewer.make()] };
 };
 
 /** Only the customer who placed it, still on the customer page, gets the receipt. */
 const receiveOrderPlaced = (model: Model, order: OrderTicket): Return =>
-  model.route._tag !== "Shop" || !Option.contains(userIdOf(model), order.ownerUserId)
+  !Predicate.isTagged(model.route, "Shop") || !Option.contains(userIdOf(model), order.ownerUserId)
     ? { model: { ...model, isPlacingOrder: false } }
     : {
         model: {
@@ -323,7 +324,7 @@ export const update = (model: Model, message: Message): Return =>
       const settled: Model = { ...model, viewer: AsyncResult.success(viewer) };
       const next = keepsOrders(model, settled) ? settled : withoutAccountState(settled);
       // Someone already signed in who lands on the MCP login page continues straight on.
-      return next.route._tag === "McpLogin" && viewer.kind !== "anonymous"
+      return Predicate.isTagged(next.route, "McpLogin") && viewer.kind !== "anonymous"
         ? { model: next, commands: [loadMcpAuthorize()] }
         : withMenuFetch({ model: next });
     },
@@ -509,6 +510,6 @@ export const update = (model: Model, message: Message): Return =>
 
 /** What the app asks for when it boots on a route. */
 export const bootCommands = (route: AppRoute): ReadonlyArray<AppCommand> =>
-  route._tag === "NotFound" || route._tag === "Staff"
+  Predicate.isTagged(route, "NotFound") || Predicate.isTagged(route, "Staff")
     ? [FetchViewer.make()]
     : [FetchViewer.make(), FetchMenu.make()];

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compares rule-sources.json with each upstream repository and with our
-# Oxlint profiles. Reports, per source: upstream commits since we last
+# Oxlint configs (.oxlintrc.json and the baseline kit). Reports, per source: upstream commits since we last
 # reviewed it, rules upstream has that the registry does not mention, registry
 # entries upstream no longer has, and edits to vendored copies. Then checks
 # that every `adopted`/`covered` rule is enabled, and lists newer releases of
@@ -24,7 +24,6 @@ cd "$tooling"
 WORK="$work" node --input-type=module -e '
 import { readdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { backend, ui } from "./oxlint.profiles.ts";
 
 const work = process.env.WORK;
 const registry = JSON.parse(readFileSync("rule-sources.json", "utf8"));
@@ -52,15 +51,18 @@ for (const [source, entry] of Object.entries(registry.sources)) {
   }
 }
 
-const enabled = new Set([backend, ui].flatMap((profile) =>
-  [profile, ...(profile.extends ?? []), ...(profile.overrides ?? [])].flatMap((config) =>
+// Oxlint configs are JSONC: drop line comments that are not inside strings.
+const jsonc = (file) => JSON.parse(readFileSync(file, "utf8").replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*/g, (match, string) => string ?? ""));
+const configs = ["../../.oxlintrc.json", "../../tools/baseline/oxlintrc.json"].map(jsonc);
+const enabled = new Set(configs.flatMap((profile) =>
+  [profile, ...(profile.overrides ?? [])].flatMap((config) =>
     Object.entries(config.rules ?? {}).filter(([, level]) => level !== "off" && (!Array.isArray(level) || level[0] !== "off")).map(([rule]) => rule))));
-console.log("== registry rules missing from our profiles");
+console.log("== registry rules missing from our Oxlint configs");
 for (const [source, entry] of Object.entries(registry.sources)) {
   for (const [rule, decision] of Object.entries(entry.rules)) {
     const ours = decision.as ?? decision.by;
     if (ours === undefined) continue;
-    ours.split(", ").filter((name) => !enabled.has(name)).forEach((name) => report(`${source}/${rule} points at ${name}, which no profile enables`));
+    ours.split(", ").filter((name) => !enabled.has(name)).forEach((name) => report(`${source}/${rule} points at ${name}, which no config enables`));
   }
 }
 const candidates = Object.entries(registry.sources).flatMap(([source, entry]) =>

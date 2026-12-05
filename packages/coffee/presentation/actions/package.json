@@ -9,8 +9,8 @@
     "./specs": "./src/specs.ts"
   },
   "scripts": {
-    "lint": "effect-tsgo --tsrs-lint oxlint -c ../../../tooling/oxlint.config.ts --disable-nested-config .",
-    "lint:fix": "effect-tsgo --tsrs-lint oxlint -c ../../../tooling/oxlint.config.ts --disable-nested-config --fix .",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c ../../../../.oxlintrc.json --disable-nested-config .",
+    "lint:fix": "effect-tsgo --tsrs-lint oxlint -c ../../../../.oxlintrc.json --disable-nested-config --fix .",
     "typecheck": "effect-tsgo tsrs --noEmit",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",

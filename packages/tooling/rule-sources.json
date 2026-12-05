@@ -9,9 +9,9 @@
       "reachesUs": "Vendored byte-identical from event-finder's copy into tools/oxlint/anti-slop/ (shared by every repo on the isomorphic baseline) and loaded as `anti-slop/*` and `anti-slop-effect/*`. Its `effect/*` twins in @enfect/oxlint are turned off.",
       "rules": {
         "no-array-filter-map": {
-          "status": "candidate",
-          "reason": "Cheap perf rule; fix the one hit, then vendor.",
-          "hits": 1
+          "status": "adopted",
+          "as": "anti-slop/no-array-filter-map",
+          "reason": "Enabled by the baseline kit (tools/baseline/oxlintrc.json)."
         },
         "no-chained-type-assertions": {
           "status": "adopted",
@@ -26,19 +26,19 @@
           "as": "anti-slop/no-known-value-widening"
         },
         "no-manual-effect-error-tag": {
-          "status": "candidate",
-          "reason": "No hits; overlaps effect/avoid-untagged-errors.",
-          "hits": 0
+          "status": "adopted",
+          "as": "anti-slop-effect/no-manual-effect-error-tag",
+          "reason": "Enabled by the baseline kit (tools/baseline/oxlintrc.json)."
         },
         "no-manual-tag-comparison": {
-          "status": "candidate",
-          "reason": "Best of the rest: catches `x._tag === \"...\"` that effect/avoid-direct-tag-checks misses. Clean the 32 non-test hits first.",
-          "hits": 38
+          "status": "adopted",
+          "as": "anti-slop-effect/no-manual-tag-comparison",
+          "reason": "Enabled by the baseline kit (tools/baseline/oxlintrc.json)."
         },
         "no-manual-tagged-construction": {
-          "status": "declined",
-          "reason": "Flags aggregate state literals such as `{ _tag: \"Unplaced\" }` and test fixtures.",
-          "hits": 53
+          "status": "adopted",
+          "as": "anti-slop-effect/no-manual-tagged-construction",
+          "reason": "Enabled by the baseline kit (tools/baseline/oxlintrc.json). Off in tests, whose assertions spell the expected wire shape."
         },
         "no-module-mocking": {
           "status": "adopted",
@@ -49,9 +49,9 @@
           "as": "anti-slop/no-object-parameters"
         },
         "no-reduce-accumulator-copy": {
-          "status": "candidate",
-          "reason": "Cheap perf rule.",
-          "hits": 0
+          "status": "adopted",
+          "as": "anti-slop/no-reduce-accumulator-copy",
+          "reason": "Enabled by the baseline kit (tools/baseline/oxlintrc.json)."
         },
         "no-reflect-apply": {
           "status": "adopted",
@@ -94,9 +94,9 @@
           "as": "anti-slop/no-widen-then-assert"
         },
         "prefer-effect-match": {
-          "status": "candidate",
-          "reason": "Same idea as sandro/prefer-effect-match; pick one copy.",
-          "hits": 2
+          "status": "adopted",
+          "as": "anti-slop-effect/prefer-effect-match",
+          "reason": "Enabled by the baseline kit (tools/baseline/oxlintrc.json)."
         },
         "require-readable-spacing": {
           "status": "declined",
@@ -138,9 +138,9 @@
           "as": "anti-slop-kyle/max-ternary-depth"
         },
         "no-array-filter-map": {
-          "status": "candidate",
-          "reason": "Cheap perf rule; fix the one hit, then vendor.",
-          "hits": 1
+          "status": "covered",
+          "by": "anti-slop/no-array-filter-map",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-chained-type-assertions": {
           "status": "covered",
@@ -158,19 +158,19 @@
           "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-manual-effect-error-tag": {
-          "status": "candidate",
-          "reason": "No hits; overlaps effect/avoid-untagged-errors.",
-          "hits": 0
+          "status": "covered",
+          "by": "anti-slop-effect/no-manual-effect-error-tag",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-manual-tag-comparison": {
-          "status": "candidate",
-          "reason": "Best of the rest: catches `x._tag === \"...\"` that effect/avoid-direct-tag-checks misses. Clean the 32 non-test hits first.",
-          "hits": 38
+          "status": "covered",
+          "by": "anti-slop-effect/no-manual-tag-comparison",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-manual-tagged-construction": {
-          "status": "declined",
-          "reason": "Flags aggregate state literals such as `{ _tag: \"Unplaced\" }` and test fixtures.",
-          "hits": 53
+          "status": "covered",
+          "by": "anti-slop-effect/no-manual-tagged-construction",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-manual-tagged-type": {
           "status": "declined",
@@ -188,9 +188,9 @@
           "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-reduce-accumulator-copy": {
-          "status": "candidate",
-          "reason": "Cheap perf rule.",
-          "hits": 0
+          "status": "covered",
+          "by": "anti-slop/no-reduce-accumulator-copy",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "no-reflect-apply": {
           "status": "covered",
@@ -247,9 +247,9 @@
           "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "prefer-effect-match": {
-          "status": "candidate",
-          "reason": "Same idea as sandro/prefer-effect-match; pick one copy.",
-          "hits": 2
+          "status": "covered",
+          "by": "anti-slop-effect/prefer-effect-match",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "prefer-tagged-error-handling": {
           "status": "adopted",
@@ -445,7 +445,7 @@
         },
         "no-type-assertion": {
           "status": "covered",
-          "by": "typescript/no-unsafe-type-assertion, effect/require-safety-comment-for-type-assertion"
+          "by": "typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion"
         },
         "no-typeof-object": {
           "status": "covered",
@@ -466,9 +466,9 @@
           "by": "effect/no-length-comparison"
         },
         "prefer-effect-match": {
-          "status": "candidate",
-          "reason": "Same idea as dillon/prefer-effect-match; pick one copy.",
-          "hits": 2
+          "status": "covered",
+          "by": "anti-slop-effect/prefer-effect-match",
+          "reason": "Enabled from the vendored copy of Dillon's rule."
         },
         "prefer-option-from-nullable": {
           "status": "candidate",

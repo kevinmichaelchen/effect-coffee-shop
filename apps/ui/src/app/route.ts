@@ -1,5 +1,6 @@
 import { Route } from "effect/ui";
 
+// oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- effect/ui route values have no constructor; Route.redirect takes the plain value.
 const shop = { _tag: "Shop", params: {}, search: {} } as const;
 
 /**

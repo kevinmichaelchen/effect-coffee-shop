@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect";
+import { Option, Predicate, Schema } from "effect";
 import { OrderDraft } from "#features/coffee-shop/lib/coffee-schemas.ts";
 import { AssistantTurn } from "#features/assistant/lib/tools.ts";
 
@@ -46,8 +46,8 @@ export const initialAssistant: AssistantState = {
   error: Option.none(),
 };
 
-export const isReady = (status: LocalModelStatus): boolean => status._tag === "Ready";
+export const isReady = (status: LocalModelStatus): boolean => Predicate.isTagged(status, "Ready");
 
 /** The worker runs while either model is loading or loaded. */
 export const wantsWorker = (state: AssistantState): boolean =>
-  state.text._tag === "Loading" || state.text._tag === "Ready";
+  Predicate.isTagged(state.text, "Loading") || Predicate.isTagged(state.text, "Ready");

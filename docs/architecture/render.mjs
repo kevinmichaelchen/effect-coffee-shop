@@ -98,18 +98,20 @@ const plainDiagrams = [
       "Turbo cache requests: Turbo on either laptop signs artifacts locally and sends them with a team token to a Cloudflare Worker over R2 or to ECS Fargate over S3.",
   },
 ];
-for (const { name, label } of plainDiagrams) {
-  const plain = render(await readFile(`docs/architecture/${name}.mmd`, "utf8"), {
-    fontFamily: "Helvetica, Arial, sans-serif",
-    fontSize: 16,
-    padding: 24,
-    responsive: false,
-  });
-  const plainSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${plain.width} ${plain.height}" width="${plain.width}" height="${plain.height}" role="img" aria-label="${label}">
+await Promise.all(
+  plainDiagrams.map(async ({ name, label }) => {
+    const plain = render(await readFile(`docs/architecture/${name}.mmd`, "utf8"), {
+      fontFamily: "Helvetica, Arial, sans-serif",
+      fontSize: 16,
+      padding: 24,
+      responsive: false,
+    });
+    const plainSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${plain.width} ${plain.height}" width="${plain.width}" height="${plain.height}" role="img" aria-label="${label}">
 <rect width="${plain.width}" height="${plain.height}" fill="${paper}"/>
 <g style="${theme}">${place(plain.svg, name, 0, 0, plain.width, plain.height)}</g>
 </svg>
 `;
-  await writeFile(`docs/architecture/${name}.svg`, plainSvg);
-  console.log(`Rendered docs/architecture/${name}.svg (${plain.width}×${plain.height})`);
-}
+    await writeFile(`docs/architecture/${name}.svg`, plainSvg);
+    console.log(`Rendered docs/architecture/${name}.svg (${plain.width}×${plain.height})`);
+  }),
+);

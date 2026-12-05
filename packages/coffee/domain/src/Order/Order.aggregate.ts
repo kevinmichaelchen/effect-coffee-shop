@@ -21,7 +21,8 @@ import { OrderPickedUp, PickUpOrder } from "./PickUpOrder.command.ts";
 import { AlreadyPlaced, OrderPlaced, PlaceOrder } from "./PlaceOrder.command.ts";
 
 export const OrderPlacedState = Schema.TaggedStruct("Placed", { order: CoffeeOrder });
-const OrderState = Schema.Union([Schema.TaggedStruct("Unplaced", {}), OrderPlacedState]);
+const OrderUnplacedState = Schema.TaggedStruct("Unplaced", {});
+const OrderState = Schema.Union([OrderUnplacedState, OrderPlacedState]);
 type OrderState = typeof OrderState.Type;
 export type OrderPlacedState = typeof OrderPlacedState.Type;
 
@@ -72,7 +73,7 @@ const placedOrder = (state: OrderState) =>
 export class Order extends Domain.Aggregate("Order", {
   id: OrderId,
   state: OrderState,
-  initial: { _tag: "Unplaced" },
+  initial: OrderUnplacedState.make({}),
   commands: [PlaceOrder, StartBrewing, MarkReady, PickUpOrder, CancelOrder],
   keyOf: (command) => command.orderId,
   events: [OrderPlaced],

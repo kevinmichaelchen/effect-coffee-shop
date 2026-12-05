@@ -1,0 +1,17 @@
+# Supply chain: a release must be a day old before it installs, except the
+# fast-moving first-party toolchain below.
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - effect
+  - "@effect/*"
+  - tsrs
+  - alchemy
+  - "@alchemy.run/*"
+  - "@distilled.cloud/*"
+  - "@cloudflare/workers-types"
+# Tools that offer to install bundled agent skills on install; not wanted here.
+permissions:
+  fallow:
+    skills: false
+  varlock:
+    skills: false

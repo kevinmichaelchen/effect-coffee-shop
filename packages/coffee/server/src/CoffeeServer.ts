@@ -179,7 +179,6 @@ export const coffeeServer = Effect.gen(function* () {
   // The Worker's init runs with the instance's `RuntimeContext` in fact but
   // not in its type, and reading the D1 binding only needs the env it holds:
   // `phantom` names the context without providing a value.
-  // oxlint-disable-next-line effecttsgo/strict-effect-provide -- The Worker's init is this program's entry point, which owns layer assembly; the session, app, logging and named context are provided once, here.
   Effect.provide(
     Layer.mergeAll(SessionLive, CoffeeOrderApp.layer, RuntimeContext.phantom).pipe(
       Layer.provideMerge(WideEventLogger.Json),
