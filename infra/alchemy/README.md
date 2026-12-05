@@ -1,7 +1,7 @@
 # Alchemy stacks
 
 `stack.ts` is the stack every host shares: the Coffee Worker from `coffee-server`, the D1 auth
-database, Secrets Store, and the `onion` Foldkit website for `apps/ui`. Each host supplies its own
+database, Secrets Store, and the `onion` Effect UI website for `apps/ui`. Each host supplies its own
 Worker and providers.
 
 | Stack           | Model host                                     | Run                  | Deploy            |

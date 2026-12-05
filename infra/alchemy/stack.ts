@@ -169,10 +169,10 @@ export const coffeeStack = (options: {
       // COFFEE_STAFF_USER_IDS and AUTH_SECRET from this environment.
       const api = yield* options.worker;
 
-      // The app: the Foldkit build, and a small Worker that forwards the
+      // The app: the Effect UI build, and a small Worker that forwards the
       // backend's paths to it over a service binding, so the app and the Apis
       // share one origin and the session cookie stays first-party.
-      const website = yield* Cloudflare.Website.Foldkit("onion", {
+      const website = yield* Cloudflare.Website.EffectUI("onion", {
         rootDir: path.join(repoRoot, "apps/ui"),
         // Only prod claims the domain; its zone is registered on this account.
         domain: stage === "prod" ? { name: "effectcoffee.win" } : undefined,
