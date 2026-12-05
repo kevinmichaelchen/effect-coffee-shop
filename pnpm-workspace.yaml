@@ -20,7 +20,7 @@ catalog:
   "@alchemy.run/domain": "2.0.0-beta.88"
   "@alchemy.run/rivet": "2.0.0-beta.88"
   "@alchemy.run/test": "2.0.0-beta.88"
-  "@cloudflare/workers-types": "5.20261202.1"
+  "@cloudflare/workers-types": "5.20261203.1"
   "@effect/platform-browser": "4.2.0"
   "@effect/platform-bun": "4.2.0"
   "@effect/platform-node": "4.2.0"
@@ -83,6 +83,7 @@ minimumReleaseAgeExclude:
   - alchemy
   - "@alchemy.run/*"
   - "@distilled.cloud/*"
+  - "@cloudflare/workers-types"
 permissions:
   "@alchemy.run/domain":
     skills: false
