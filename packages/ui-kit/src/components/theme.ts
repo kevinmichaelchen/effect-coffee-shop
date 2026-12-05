@@ -1,7 +1,6 @@
 import { Option, Schema } from "effect";
-import type { Attributes } from "#ui/components/types.ts";
-import type { HtmlBuilder } from "foldkit/html";
-import { button } from "#ui/components/button.ts";
+import type { Html } from "effect/ui/html";
+import { Button } from "#ui/components/button.ts";
 
 export const ThemePreference = Schema.Literals(["light", "dark"]);
 export type ThemePreference = typeof ThemePreference.Type;
@@ -24,24 +23,24 @@ export const applyTheme = (theme: ThemePreference): void => {
 export const toggledTheme = (theme: ThemePreference): ThemePreference =>
   theme === "light" ? "dark" : "light";
 
-export function themeToggle<Message>(
+export const ThemeToggle = <M>(
+  h: Html.H<M>,
   props: {
     readonly theme: ThemePreference;
     readonly compact?: boolean;
-    readonly onToggle: Message;
+    readonly onToggle: M;
   },
-  h: HtmlBuilder<Message>,
-) {
+) => {
   const isDark = props.theme === "dark";
   const label = isDark ? "Switch to light" : "Switch to dark";
   const glyph = isDark ? "☀" : "☾";
-  const attributes: Attributes<Message> = [h.OnClick(props.onToggle), h.Title(label)];
-
   return props.compact === true
-    ? button(
-        { attributes: [...attributes, h.AriaLabel(label)], size: "icon", variant: "outline" },
-        [glyph],
-        h,
-      )
-    : button({ attributes, size: "md", variant: "outline" }, [`${glyph} ${label}`], h);
-}
+    ? Button(h, { size: "icon", variant: "outline" })
+        .attrs({ title: label, "aria-label": label })
+        .on("click", props.onToggle)
+        .children(glyph)
+    : Button(h, { size: "md", variant: "outline" })
+        .attr("title", label)
+        .on("click", props.onToggle)
+        .children(`${glyph} ${label}`);
+};

@@ -71,5 +71,5 @@ process.exitCode = problems === 0 ? 0 : 1;
 status=$?
 
 echo "== npm rule packages"
-pnpm outdated @mpsuesser/oxlint-plugin-effect @foldkit/oxlint-plugin @effect/tsgo oxlint @oxlint/plugins || true
+pnpm outdated @mpsuesser/oxlint-plugin-effect @effect/tsgo oxlint @oxlint/plugins || true
 exit $status

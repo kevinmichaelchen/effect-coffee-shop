@@ -1,7 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import type { HtmlBuilder } from "foldkit/html";
+import type { Html } from "effect/ui/html";
 import { cn } from "#ui/lib/utils.ts";
-import type { Child } from "#ui/components/types.ts";
 
 const badgeVariants = cva("font-semibold rounded", {
   variants: {
@@ -31,13 +30,7 @@ const badgeVariants = cva("font-semibold rounded", {
 export type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
 export type BadgeSize = NonNullable<VariantProps<typeof badgeVariants>["size"]>;
 
-export function badge<Message>(
-  props: { readonly variant?: BadgeVariant; readonly size?: BadgeSize },
-  children: readonly Child[],
-  h: HtmlBuilder<Message>,
-) {
-  return h.span(
-    [h.Class(cn(badgeVariants({ size: props.size, variant: props.variant })))],
-    children,
-  );
-}
+export const Badge = <M>(
+  h: Html.H<M>,
+  props: { readonly variant?: BadgeVariant; readonly size?: BadgeSize } = {},
+) => h.span.class(cn(badgeVariants({ size: props.size, variant: props.variant })));

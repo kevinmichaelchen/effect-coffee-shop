@@ -39,7 +39,7 @@ export const loadTextModel = (onProgress: (info: ProgressInfo) => void) =>
     catch: failure,
   });
 
-export type Generate = Extract<WorkerRequest, { readonly _tag: "Generate" }>;
+type Generate = Extract<WorkerRequest, { readonly _tag: "Generate" }>;
 
 const lastContent = Schema.decodeUnknownOption(
   Schema.Tuple([

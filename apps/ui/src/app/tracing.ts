@@ -11,18 +11,17 @@
  */
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { HttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 import * as OtlpTracer from "effect/observability/OtlpTracer";
-import { Http } from "foldkit";
 
 /** The Worker route the browser posts spans to, if tracing is configured. */
 const traceUrl = Option.fromNullishOr(import.meta.env.VITE_COFFEE_TRACE_URL);
 
 /**
  * The tracers this app may have: none when no relay is configured, otherwise
- * an OTLP exporter to that URL. Provided last in `resources`, so its HTTP
- * settings win when it is on.
+ * an OTLP exporter to that URL. Provided last, so its HTTP settings win
+ * when it is on.
  */
 const tracingFor = (url: Option.Option<string>) =>
   Option.match(url, {
@@ -30,7 +29,7 @@ const tracingFor = (url: Option.Option<string>) =>
     onSome: (url) =>
       Layer.merge(
         OtlpTracer.layer({ url, resource: { serviceName: "coffee-shop-web" } }).pipe(
-          Layer.provide(Layer.merge(OtlpSerialization.layerJson, Http.layer)),
+          Layer.provide(Layer.merge(OtlpSerialization.layerJson, FetchHttpClient.layer)),
         ),
         // The app talks only to its own origin, where a traceparent on the
         // request is what lets the Worker continue the browser's trace.

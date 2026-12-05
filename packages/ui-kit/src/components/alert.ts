@@ -1,8 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import type { HtmlBuilder } from "foldkit/html";
+import type { Html } from "effect/ui/html";
 import { cn } from "#ui/lib/utils.ts";
-import type { Child } from "#ui/components/types.ts";
-import { text } from "#ui/components/text.ts";
+import { H5 } from "#ui/components/text.ts";
 
 const alertVariants = cva("relative w-full rounded border-2 p-4", {
   variants: {
@@ -29,17 +28,14 @@ export interface AlertProps {
   readonly title: string;
 }
 
-/** An alert with a title and an optional description body. */
-export function alert<Message>(
-  props: AlertProps,
-  description: readonly Child[],
-  h: HtmlBuilder<Message>,
-) {
-  return h.div(
-    [h.Role("alert"), h.Class(cn(alertVariants({ status: props.status, surface: props.surface })))],
-    [
-      text({ as: "h5" }, [props.title], h),
-      ...(description.length === 0 ? [] : [h.div([h.Class("text-muted-foreground")], description)]),
-    ],
+/**
+ * An alert with a title. Children chained on the result form its description;
+ * an alert without them is the title alone.
+ */
+export const Alert = <M>(h: Html.H<M>, props: AlertProps) =>
+  h.div.class("text-muted-foreground empty:hidden").forward((description) =>
+    h.div
+      .attr("role", "alert")
+      .class(cn(alertVariants({ status: props.status, surface: props.surface })))
+      .children(H5(h).children(props.title), description),
   );
-}

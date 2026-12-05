@@ -25,7 +25,13 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
-    "plugins": [{ "name": "@effect/language-service" }]
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // Effect UI ships as unstable inside `effect`; this kit is built on it.
+        "allowedUnstableApis": ["effect/ui"]
+      }
+    ]
   },
   "include": ["src"]
 }

@@ -1,5 +1,4 @@
-import { Effect, Schema } from "effect";
-import { ManagedResource } from "foldkit";
+import { Context, Effect, Layer, Option, Ref, Schema, Stream } from "effect";
 
 class MicrophoneError extends Schema.TaggedError<
   MicrophoneError,
@@ -12,8 +11,15 @@ interface Recording {
   readonly chunks: Blob[];
 }
 
-/** Held only while the Model says the customer is speaking (or being transcribed). */
-export const Microphone = ManagedResource.tag<Recording>()("Microphone");
+/**
+ * Holds the live recording while the Model says the customer is speaking (or
+ * being transcribed). The app's `microphone` Subscription fills and empties it.
+ */
+export class Microphone extends Context.Service<Microphone, Ref.Ref<Option.Option<Recording>>>()(
+  "@effect-coffee-shop/web/features/assistant/api/microphone",
+) {
+  static readonly layer = Layer.effect(Microphone, Ref.make(Option.none()));
+}
 
 const sampleRate = 16_000;
 
@@ -21,7 +27,7 @@ const stopTracks = (recorder: MediaRecorder) =>
   Effect.sync(() => recorder.stream.getTracks().forEach((track) => track.stop()));
 
 /** Asks for the microphone and starts recording; the tracks stop when the scope closes. */
-export const acquireMicrophone = Effect.acquireRelease(
+const acquireMicrophone = Effect.acquireRelease(
   Effect.tryPromise({
     try: async () => navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } }),
     catch: () => new MicrophoneError({ message: "Microphone access was blocked." }),
@@ -58,11 +64,43 @@ const toSamples = (blob: Blob) =>
   });
 
 /** Ends the current recording and returns it as 16 kHz mono samples. */
-export const finishRecording = Effect.gen(function* () {
-  const { recorder, chunks } = yield* Microphone.get.pipe(
-    Effect.mapError(() => new MicrophoneError({ message: "Nothing is being recorded." })),
+export const finishRecording = Effect.fnUntraced(function* (slot: Microphone["Service"]) {
+  const { recorder, chunks } = yield* Ref.get(slot).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.fail(new MicrophoneError({ message: "Nothing is being recorded." })),
+        onSome: Effect.succeed,
+      }),
+    ),
   );
   yield* stopped(recorder);
   yield* stopTracks(recorder);
   return yield* toSamples(new Blob(chunks, { type: recorder.mimeType }));
 });
+
+/** What holding the microphone tells the app: that recording started, or why it could not. */
+type MicrophoneLife =
+  | { readonly _tag: "Started" }
+  | { readonly _tag: "FailedToStart"; readonly message: string };
+
+/**
+ * Holds the microphone for as long as the stream is consumed: starts
+ * recording, puts it in the `Microphone` slot and says so. Closing the stream
+ * stops the tracks.
+ */
+export const holdMicrophone: Stream.Stream<MicrophoneLife, never, Microphone> = Stream.unwrap(
+  Effect.gen(function* () {
+    const slot = yield* Microphone;
+    const recording = yield* acquireMicrophone;
+    yield* Effect.acquireRelease(Ref.set(slot, Option.some(recording)), () =>
+      Ref.set(slot, Option.none()),
+    );
+    return Stream.succeed<MicrophoneLife>({ _tag: "Started" }).pipe(Stream.concat(Stream.never));
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed(
+        Stream.succeed<MicrophoneLife>({ _tag: "FailedToStart", message: error.message }),
+      ),
+    ),
+  ),
+);

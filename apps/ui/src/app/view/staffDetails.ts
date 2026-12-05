@@ -1,86 +1,60 @@
-import { Dialog } from "@foldkit/ui";
 import { Option } from "effect";
-import { alert } from "@effect-coffee-shop/ui-kit/components/alert";
-import { button } from "@effect-coffee-shop/ui-kit/components/button";
-import { overlay } from "@effect-coffee-shop/ui-kit/components/overlay";
-import { text } from "@effect-coffee-shop/ui-kit/components/text";
+import { Alert } from "@effect-coffee-shop/ui-kit/components/alert";
+import { Button } from "@effect-coffee-shop/ui-kit/components/button";
+import { Overlay } from "@effect-coffee-shop/ui-kit/components/overlay";
+import { Text } from "@effect-coffee-shop/ui-kit/components/text";
 import { formatOrderTime, formatPrice, getOrderActions } from "#features/coffee-shop/lib/coffee.ts";
 import { formatOrderItems, getOrderTitle } from "#features/coffee-shop/lib/order-display.ts";
-import type { OrderTicket } from "#features/coffee-shop/lib/coffee.ts";
-import { Message } from "../../message.ts";
+import { Message } from "#app/message.ts";
 import { ordersOf, type Model } from "#app/model.ts";
-import type { Builder } from "#app/view/builder.ts";
-import { statusBadge } from "#app/view/shared.ts";
+import { StatusBadge, type H } from "#app/view/shared.ts";
 
-const detailLine = (label: string, value: string, h: Builder) =>
-  h.div(
-    [h.Class("grid gap-1 border-b border-border pb-3")],
-    [text({ className: "text-sm text-muted-foreground" }, [label], h), text({}, [value], h)],
-  );
+const DetailLine = (h: H, label: string, value: string) =>
+  h.div
+    .key(label)
+    .class("grid gap-1 border-b border-border pb-3")
+    .children(Text(h, "text-sm text-muted-foreground").children(label), Text(h).children(value));
 
-function drawerContent(model: Model, order: OrderTicket, info: Dialog.RenderInfo, h: Builder) {
-  return {
-    title: getOrderTitle(order),
-    description: `Ticket ${order.id}`,
-    body: [
-      ...Option.match(model.detailsError, {
-        onNone: () => [],
-        onSome: (message) => [
-          alert({ status: "error", title: "Could not update the order" }, [message], h),
-        ],
-      }),
-      statusBadge(order.status, h),
-      detailLine("Customer", order.customerName, h),
-      detailLine("Opened", formatOrderTime(order.createdAt), h),
-      detailLine("Items", formatOrderItems(order), h),
-      detailLine("Total", formatPrice(order.totalPriceCents), h),
-    ],
-    footer: [
-      ...getOrderActions(order.status).map((option) =>
-        button(
-          {
-            attributes: [
-              h.OnClick(Message.ClickedOrderAction({ orderId: order.id, action: option.action })),
-            ],
-            disabled: Option.contains(model.pendingOrderId, order.id),
-            variant: option.action === "cancel" ? "ghost" : "default",
-          },
-          [option.label],
-          h,
-        ),
-      ),
-      button({ attributes: [...info.closeButton], variant: "ghost" }, ["Close"], h),
-    ],
-  };
-}
-
-export function detailsDrawer(model: Model, h: Builder) {
+/** The selected ticket's drawer; a ticket that left the feed leaves an empty one closing. */
+export const DetailsDrawer = (h: H, model: Model) => {
   const selected = Option.flatMap(model.selectedOrderId, (id) =>
     Option.fromNullishOr(ordersOf(model).find((order) => order.id === id)),
   );
-  return h.submodel({
-    slotId: model.detailsDialog.id,
-    model: model.detailsDialog,
-    view: Dialog.view,
-    viewInputs: {
-      hasDescription: Option.isSome(selected),
-      toView: (info: Dialog.RenderInfo) =>
-        overlay(
-          "right",
-          info,
-          Option.match(selected, {
-            onNone: () => ({
-              title: "Order details",
-              body: [],
-              footer: [
-                button({ attributes: [...info.closeButton], variant: "ghost" }, ["Close"], h),
-              ],
-            }),
-            onSome: (order) => drawerContent(model, order, info, h),
-          }),
-          h,
-        ),
-    },
-    toParentMessage: (message) => Message.GotDetailsDialogMessage({ message }),
+  const order = Option.getOrUndefined(selected);
+  return Overlay(h, {
+    key: "details-dialog",
+    open: model.detailsOpen,
+    placement: "right",
+    title: order === undefined ? "Order details" : getOrderTitle(order),
+    description: order === undefined ? undefined : `Ticket ${order.id}`,
+    body:
+      order === undefined
+        ? []
+        : [
+            Option.isSome(model.detailsError) &&
+              Alert(h, { status: "error", title: "Could not update the order" }).children(
+                model.detailsError.value,
+              ),
+            StatusBadge(h, order.status),
+            DetailLine(h, "Customer", order.customerName),
+            DetailLine(h, "Opened", formatOrderTime(order.createdAt)),
+            DetailLine(h, "Items", formatOrderItems(order)),
+            DetailLine(h, "Total", formatPrice(order.totalPriceCents)),
+          ],
+    before:
+      order === undefined
+        ? []
+        : getOrderActions(order.status).map((option) =>
+            Button(h, {
+              disabled: Option.contains(model.pendingOrderId, order.id),
+              variant: option.action === "cancel" ? "ghost" : "default",
+            })
+              .key(option.action)
+              .on("click", Message.ClickedOrderAction({ orderId: order.id, action: option.action }))
+              .children(option.label),
+          ),
+    close: { label: "Close", variant: "ghost" },
+    onRequestClose: (reason) => Message.RequestedCloseDetails({ reason }),
+    onSettled: (open) => Message.SettledDetails({ open }),
   });
-}
+};

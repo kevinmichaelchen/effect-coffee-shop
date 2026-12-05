@@ -149,7 +149,7 @@
         },
         "no-conditional-spread": {
           "status": "declined",
-          "reason": "Foldkit views build child lists with `...(cond ? [x] : [])`; Dillon's narrower empty-object version is on.",
+          "reason": "Update helpers and tests build lists with `...(cond ? [x] : [])`; Dillon's narrower empty-object version is on.",
           "hits": 28
         },
         "no-known-value-widening": {
@@ -274,7 +274,7 @@
       "ruleDirs": ["rules/oxlint/src/rules", "rules/typed/src/rules"],
       "reachesUs": "Not yet; a reference repo meant to be copied from. Several of our rules share his ideas.",
       "notes": [
-        "Targets React, XState, Next.js and Tailwind apps; most UI rules do not apply to Foldkit."
+        "Targets React, XState, Next.js and Tailwind apps; most UI rules do not apply to Effect UI."
       ],
       "rules": {
         "no-ambient-nondeterminism": {
@@ -381,15 +381,15 @@
         },
         "no-react-component-inner-functions": {
           "status": "declined",
-          "reason": "We have no React; the UI is Foldkit."
+          "reason": "We have no React; the UI is Effect UI."
         },
         "no-react-non-component-function-exports": {
           "status": "declined",
-          "reason": "We have no React; the UI is Foldkit."
+          "reason": "We have no React; the UI is Effect UI."
         },
         "no-react-state-hooks": {
           "status": "declined",
-          "reason": "We have no React; the UI is Foldkit."
+          "reason": "We have no React; the UI is Effect UI."
         },
         "no-reexport-only-modules": {
           "status": "candidate",
@@ -490,7 +490,7 @@
         },
         "require-cn-for-classname-composition": {
           "status": "declined",
-          "reason": "Targets JSX className; Foldkit views already use cn."
+          "reason": "Targets JSX className; Effect UI views already use cn."
         },
         "require-context-service-in-services": {
           "status": "declined",
@@ -502,7 +502,7 @@
         },
         "require-tsx-in-ui-folders": {
           "status": "declined",
-          "reason": "Foldkit views are .ts.",
+          "reason": "Effect UI views are .ts.",
           "hits": 41
         },
         "require-xstate-event-satisfies": {

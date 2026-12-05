@@ -11,7 +11,7 @@ import { getOrderActions, type OrderAction } from "#features/coffee-shop/lib/cof
 import { type ParsedReply, parseReply } from "#features/assistant/lib/tool-call.ts";
 
 const AssistantPage = Schema.Literals(["shop", "staff"]);
-export type AssistantPage = typeof AssistantPage.Type;
+type AssistantPage = typeof AssistantPage.Type;
 
 /** Everything the assistant may read for one request: the page and what it shows. */
 export const AssistantRequest = Schema.Struct({
@@ -61,7 +61,7 @@ export interface ToolDefinition {
 }
 
 /** A tool the model may call, and how its arguments become an assistant turn. */
-export interface Tool {
+interface Tool {
   readonly definition: ToolDefinition;
   readonly toTurn: (args: unknown, text: string) => Option.Option<AssistantTurn>;
 }

@@ -43,7 +43,7 @@ const filters = Float64Array.from({ length: mels * bins }, (_, i) => {
   );
 });
 
-export interface AudioFeatures {
+interface AudioFeatures {
   readonly inputFeatures: Float32Array;
   readonly featureAttentionMask: BigInt64Array;
   readonly numFrames: number;

@@ -1,4 +1,4 @@
 # UI Kit
 
-Foldkit view primitives `(props, children, h)` in `src/components/`, plus theme and class utilities.
-No app imports.
+Effect UI view functions `(h, props)` in `src/components/`, styling `effect/ui/kit` where a
+component owns behaviour (dialogs, toasts), plus theme and class utilities. No app imports.

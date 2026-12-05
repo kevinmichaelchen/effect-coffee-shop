@@ -1,56 +1,40 @@
 import { DrinkNotFound } from "@effect-coffee-shop/coffee-domain/Menu/DrinkNotFound.rejection";
 import { StaffOnly } from "@effect-coffee-shop/coffee-domain/StaffOnly.rejection";
-import { CustomerApi } from "@effect-coffee-shop/coffee-domain/CustomerApi.api";
 import { CoffeeOrder } from "@effect-coffee-shop/coffee-domain/Order/CoffeeOrder";
-import { OrderId } from "@effect-coffee-shop/coffee-domain/Order/Order.id";
 import { Unauthorized } from "@effect-coffee-shop/coffee-domain/Session.middleware";
-import { StaffApi } from "@effect-coffee-shop/coffee-domain/StaffApi.api";
-import * as DomainFoldkit from "@alchemy.run/domain/Foldkit";
-import { Dialog, Toast as UiToast } from "@foldkit/ui";
 import { DateTime, Option, Schema } from "effect";
-import * as AsyncData from "foldkit/asyncData";
-import { Command, given, message, model, story } from "foldkit/story";
-import { describe, expect, test, vi } from "vitest";
-import type { Feed } from "#app/feed.ts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { ToastProvider } from "effect/ui/kit";
+import { Story } from "effect/ui/testing";
+import { describe, expect, test } from "vitest";
 import type { Viewer } from "#features/auth/lib/viewer.ts";
 import type { OrderTicket } from "#features/coffee-shop/lib/coffee-schemas.ts";
 import { toPlaceOrderRequest } from "#features/coffee-shop/lib/coffee.ts";
+import { AppNoDeps } from "#app/app.ts";
+import { initialModel } from "#app/model.ts";
+import {
+  ApplyTheme,
+  FetchMenu,
+  FetchViewer,
+  loadMcpAuthorize,
+  placeOrder,
+  runOrderAction,
+  RunPasskeyAuth,
+  ScrollToOrders,
+  StartOrder,
+} from "#app/command.ts";
 import { composerFor } from "#app/draft.ts";
+import { type Feed, feedFor } from "#app/feed.ts";
+import { Message } from "#app/message.ts";
+import { type Model, menuOf, ordersOf, readErrors, viewerOf } from "#app/model.ts";
+import { AppRoute } from "#app/route.ts";
 
-vi.mock("#features/auth/auth-client.ts", () => ({
-  authClient: {
-    register: async () => ({ ok: true, message: "" }),
-    signIn: async () => ({ ok: true, message: "" }),
-    signOut: async () => ({ ok: true, message: "" }),
-  },
-}));
+const routeOf = (path: string) => Option.getOrThrow(AppRoute.parse(path));
 
-const { ApplyTheme, FetchMenu, FetchViewer, LoadExternal, RunPasskeyAuth, StartOrder } =
-  await import("#app/command.ts");
-const { init } = await import("#app/main.ts");
-const { MenuData, OrdersData, ViewerData } = await import("#app/model.ts");
-const { Message } = await import("../message.ts");
-const { update } = await import("#app/update.ts");
-const { AppRoute, urlToAppRoute } = await import("#app/route.ts");
-const { feedFor } = await import("#app/feed.ts");
+/** The app as a page load on `path` starts it, in the light theme. */
+const open = (path: string) => Story.start(AppNoDeps, { route: routeOf(path), theme: "light" });
 
-/** The domain commands the app sends, as the Api's own client builds them. */
-const CustomerDomain = DomainFoldkit.make(CustomerApi);
-const StaffDomain = DomainFoldkit.make(StaffApi);
-
-const url = (pathname: string) => ({
-  protocol: "https:",
-  host: "coffee.test",
-  port: Option.none(),
-  pathname,
-  search: Option.none(),
-  hash: Option.none(),
-});
-
-/** A page load's command-id session, so a test knows the ids the app will send. */
-const flags = { theme: "light", commandIds: { session: "test", sent: 0 } } as const;
-
-const bootModel = (pathname: string) => init(flags, url(pathname)).model;
+const modelOn = (path: string): Model => initialModel({ route: routeOf(path), theme: "light" });
 
 const customer = { kind: "customer", displayName: "Ada", userId: "user-1" } as const;
 const staff = { kind: "staff", displayName: "Sam", userId: "user-2" } as const;
@@ -80,10 +64,6 @@ const ticket = {
 
 const ticketId = ticket.id;
 
-/** A model field as the page reads it: the loaded data, or a test's failure. */
-const dataOf = <A>(field: AsyncData.AsyncData<A, string>): A =>
-  Option.getOrThrow(AsyncData.getData(field));
-
 /** An order in the domain's own shape, as its commands reply with it. */
 const orderReply = (status: CoffeeOrder["status"]) =>
   Schema.decodeSync(CoffeeOrder)({
@@ -108,106 +88,129 @@ const orderReply = (status: CoffeeOrder["status"]) =>
     createdAt: DateTime.makeUnsafe("2026-10-27T12:00:00.000Z"),
   });
 
+/** A committed domain command, as the Effect UI adapter reports it. */
+const committed = (commandId: string, order: CoffeeOrder, version: number) => ({
+  commandId,
+  reply: { order },
+  receipt: { stream: `CoffeeShop/${ticketId}`, version },
+  commits: [{ stream: `CoffeeShop/${ticketId}`, version }],
+});
+
+/** The request the app sends the Shell's ToastProvider. */
+const toast = (kind: "success" | "error", message: string) =>
+  ({
+    _tag: "RequestedAdd",
+    toast: {
+      id: `${kind}:${message}`,
+      title: message,
+      type: kind,
+      priority: kind === "error" ? "high" : "low",
+    },
+  }) as const;
+
+const unreachable = "Unable to reach the coffee shop. Check your connection and try again.";
+
 describe("routing", () => {
   test("the customer paths open the customer workspace", () => {
     expect(
-      ["/", "/shop", "/control-room", "/coffee-shop"].map((path) => urlToAppRoute(url(path))._tag),
+      ["/", "/shop", "/control-room", "/coffee-shop"].map((path) => routeOf(path)._tag),
     ).toEqual(["Shop", "Shop", "Shop", "Shop"]);
   });
 
+  test("an old customer path is redirected to /shop", () => {
+    expect(
+      ["/", "/control-room", "/coffee-shop"].map((path) =>
+        Option.map(AppRoute.resolve(path), (resolved) => AppRoute.print(resolved.route)),
+      ),
+    ).toEqual([Option.some("/shop"), Option.some("/shop"), Option.some("/shop")]);
+  });
+
   test("staff, MCP login and unknown paths", () => {
-    expect(urlToAppRoute(url("/staff"))._tag).toBe("Staff");
-    expect(urlToAppRoute(url("/login/mcp"))._tag).toBe("McpLogin");
-    expect(urlToAppRoute(url("/nope"))).toEqual(AppRoute.NotFound({ path: "/nope" }));
+    expect(routeOf("/staff")._tag).toBe("Staff");
+    expect(routeOf("/login/mcp")._tag).toBe("McpLogin");
+    expect(routeOf("/nope")._tag).toBe("NotFound");
   });
 });
 
-/** The staff command the app sends, as the staff Api's client builds it. */
-const startBrewing = (commandId: string) =>
-  StaffDomain.StartBrewing({
-    input: { orderId: OrderId.make(ticketId) },
-    commandId,
-  });
-
-const names = (pathname: string) =>
-  init(flags, url(pathname)).commands?.map((command) => command.name);
-
 describe("boot", () => {
   test("every page loads the viewer, and only the customer page the menu", () => {
-    expect(names("/shop")).toEqual(["ApplyTheme", "FetchViewer", "FetchMenu"]);
-    expect(names("/staff")).toEqual(["ApplyTheme", "FetchViewer"]);
+    open("/shop").expectExact(FetchViewer, FetchMenu);
+    open("/staff").expectExact(FetchViewer);
+    open("/nope").expectExact(FetchViewer);
   });
 });
 
 describe("passkey auth", () => {
   test("signing in runs the ceremony, then loads the viewer and the menu", () => {
-    story(
-      update,
-      given(bootModel("/shop")),
-      message(Message.ClickedSignIn()),
-      Command.expectExact(RunPasskeyAuth),
-      Command.resolve(RunPasskeyAuth, Message.SucceededAuth({ action: "sign-in" })),
-      Command.expectExact(FetchViewer),
-      Command.resolve(FetchViewer, Message.SucceededFetchViewer({ viewer: customer })),
-      Command.expectExact(FetchMenu),
-      Command.resolve(FetchMenu, Message.SucceededFetchMenu({ menu: [latte] })),
-      model((next) => {
-        expect(dataOf(next.viewer)).toEqual(customer);
-        expect(Option.isNone(next.pendingAuth)).toBe(true);
-      }),
+    const s = open("/shop")
+      .given(modelOn("/shop"))
+      .send(Message.ClickedSignIn())
+      .expectExact(RunPasskeyAuth.make({ action: "sign-in", displayName: "" }))
+      .resolve(RunPasskeyAuth, Message.SucceededAuth({ action: "sign-in" }))
+      .expectExact(FetchViewer)
+      .resolve(FetchViewer, Message.SucceededFetchViewer({ viewer: customer }))
+      .expectExact(FetchMenu)
+      .resolve(FetchMenu, Message.SucceededFetchMenu({ menu: [latte] }));
+    expect(viewerOf(s.model)).toEqual(customer);
+    expect(Option.isNone(s.model.pendingAuth)).toBe(true);
+  });
+
+  test("creating an account needs the name to print on orders", () => {
+    const s = open("/shop")
+      .given(modelOn("/shop"))
+      .send(Message.ClickedCreateAccount())
+      .expectNone();
+    expect(s.model.authError).toEqual(
+      Option.some("Enter the name you want printed on your orders."),
     );
+    s.send(Message.ChangedDisplayName({ value: " Ada " }))
+      .send(Message.ClickedCreateAccount())
+      .expectExact(RunPasskeyAuth.make({ action: "create-account", displayName: "Ada" }));
   });
 
   test("a failed ceremony shows the message and unlocks the buttons", () => {
-    story(
-      update,
-      given(bootModel("/shop")),
-      message(Message.ClickedSignIn()),
-      Command.expectExact(RunPasskeyAuth),
-      Command.resolve(RunPasskeyAuth, Message.FailedAuth({ message: "Cancelled" })),
-      model((next) => {
-        expect(next.authError).toEqual(Option.some("Cancelled"));
-        expect(Option.isNone(next.pendingAuth)).toBe(true);
-      }),
-    );
+    const s = open("/shop")
+      .given(modelOn("/shop"))
+      .send(Message.ClickedSignIn())
+      .resolve(RunPasskeyAuth, Message.FailedAuth({ message: "Cancelled" }));
+    expect(s.model.authError).toEqual(Option.some("Cancelled"));
+    expect(Option.isNone(s.model.pendingAuth)).toBe(true);
   });
 
   test("signing out drops the viewer at once, so a late feed message is ignored", () => {
-    story(
-      update,
-      given({
-        ...bootModel("/staff"),
-        viewer: ViewerData.Success({ data: staff }),
-        orders: OrdersData.Success({ data: [ticket] }),
-      }),
-      message(Message.ClickedSignOut()),
-      Command.expectExact(RunPasskeyAuth),
-      Command.resolve(RunPasskeyAuth, Message.SucceededAuth({ action: "sign-out" })),
-      Command.expectExact(FetchViewer),
-      model((next) => expect(dataOf(next.viewer)).toEqual({ kind: "anonymous" })),
-      Command.resolve(FetchViewer, Message.SucceededFetchViewer({ viewer: { kind: "anonymous" } })),
-      message(Message.LoadedOrders({ feed: staffFeed, userId: "user-2", orders: [ticket] })),
-      model((next) => expect(dataOf(next.orders)).toEqual([])),
+    const s = open("/staff")
+      .given({
+        ...modelOn("/staff"),
+        viewer: AsyncResult.success(staff),
+        orders: AsyncResult.success([ticket]),
+      })
+      .send(Message.ClickedSignOut())
+      .resolve(RunPasskeyAuth, Message.SucceededAuth({ action: "sign-out" }))
+      .expectExact(FetchViewer);
+    expect(viewerOf(s.model)).toEqual({ kind: "anonymous" });
+    s.resolve(FetchViewer, Message.SucceededFetchViewer({ viewer: { kind: "anonymous" } })).send(
+      Message.LoadedOrders({ feed: staffFeed, userId: "user-2", orders: [ticket] }),
     );
+    expect(ordersOf(s.model)).toEqual([]);
   });
 });
 
 describe("customer orders", () => {
-  const signedIn = {
-    ...bootModel("/shop"),
-    viewer: ViewerData.Success({ data: customer }),
-    menu: MenuData.Success({ data: [latte] }),
+  const signedIn: Model = {
+    ...modelOn("/shop"),
+    viewer: AsyncResult.success(customer),
+    menu: AsyncResult.success([latte]),
   };
 
   /** The draft the composer shows for the menu, as the app sends it. */
-  const orderRequest = toPlaceOrderRequest(
-    Option.getOrThrow(composerFor([latte], Option.none())).draft,
-  );
+  const request = toPlaceOrderRequest(Option.getOrThrow(composerFor([latte], Option.none())).draft);
 
-  /** What the domain replies with: the ticket, in its own shape. */
-  const domainOrder = orderReply("pending");
+  /** The ticket placed for the first time, and again under the id its uncertain send reported. */
+  const firstSend = placeOrder({ orderId: ticketId, commandId: Option.none(), request });
+  const retry = (commandId: string) =>
+    placeOrder({ orderId: ticketId, commandId: Option.some(commandId), request });
 
-  /** The same ticket as the components render it. */
+  /** The ticket as the components render it. */
   const placedTicket: OrderTicket = {
     id: ticketId,
     customerName: "Ada",
@@ -230,314 +233,304 @@ describe("customer orders", () => {
     createdAt: "2026-10-27T12:00:00.000Z",
   };
 
-  /** The command the app sends, as the customer Api's client builds it. */
-  const placeOrder = (commandId: string) =>
-    CustomerDomain.PlaceOrder({
-      input: { ...orderRequest, orderId: OrderId.make(ticketId) },
-      commandId,
-    });
-
   test("sending an order opens a ticket, then places it and shows the receipt", () => {
-    story(
-      update,
-      given(signedIn),
-      message(Message.ClickedSendOrder()),
-      Command.expectExact(StartOrder),
-      model((next) => expect(next.isPlacingOrder).toBe(true)),
-      Command.resolve(StartOrder, Message.StartedOrder({ commandId: "test:0", orderId: ticketId })),
-      Command.expectExact(placeOrder("test:0")),
-      Command.resolve(placeOrder("test:0"), {
-        _tag: "SucceededPlaceOrder",
-        commandId: "test:0",
-        reply: { order: domainOrder },
-        receipt: { stream: `CoffeeShop/${ticketId}`, version: 1 },
-        commits: [{ stream: `CoffeeShop/${ticketId}`, version: 1 }],
-      }),
-      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
-      UiToast.test.drainEntry({ entryId: "app-toast-entry-0" }),
-      model((next) => {
-        expect(next.isPlacingOrder).toBe(false);
-        expect(next.receipt).toEqual(Option.some(placedTicket));
-        expect(next.toast.entries).toHaveLength(0);
-      }),
-    );
+    const s = open("/shop")
+      .given(signedIn)
+      .send(Message.ClickedSendOrder())
+      .expectExact(StartOrder);
+    expect(s.model.isPlacingOrder).toBe(true);
+    s.resolve(StartOrder, Message.StartedOrder({ orderId: ticketId }))
+      .expectExact(firstSend)
+      .resolve(firstSend, committed("command-1", orderReply("pending"), 1))
+      .sent(ToastProvider, toast("success", `Ticket ${ticketId} queued for your account.`));
+    expect(s.model.isPlacingOrder).toBe(false);
+    expect(s.model.receipt).toEqual(Option.some(placedTicket));
+    expect(s.model.receiptOpen).toBe(true);
+    expect(Option.isNone(s.model.draft)).toBe(true);
+  });
+
+  test("the receipt clears once its dialog has finished closing", () => {
+    const s = open("/shop")
+      .given({ ...signedIn, receipt: Option.some(placedTicket), receiptOpen: true })
+      .send(Message.RequestedCloseReceipt({ reason: "escape-key" }));
+    expect(s.model.receiptOpen).toBe(false);
+    expect(Option.isSome(s.model.receipt)).toBe(true);
+    s.send(Message.SettledReceipt({ open: false }));
+    expect(Option.isNone(s.model.receipt)).toBe(true);
+  });
+
+  test("opening my orders closes the receipt and scrolls to the tickets", () => {
+    const s = open("/shop")
+      .given({ ...signedIn, receipt: Option.some(placedTicket), receiptOpen: true })
+      .send(Message.ClickedOpenMyOrders())
+      .expectExact(ScrollToOrders);
+    expect(s.model.receiptOpen).toBe(false);
   });
 
   test("a second click while sending is ignored", () => {
-    story(
-      update,
-      given({ ...signedIn, isPlacingOrder: true }),
-      message(Message.ClickedSendOrder()),
-      Command.expectNone(),
-    );
+    open("/shop")
+      .given({ ...signedIn, isPlacingOrder: true })
+      .send(Message.ClickedSendOrder())
+      .expectNone();
   });
 
   test("an uncertain outcome is retried with the same ticket and command id", () => {
-    story(
-      update,
-      given(signedIn),
-      message(Message.ClickedSendOrder()),
-      Command.resolve(StartOrder, Message.StartedOrder({ commandId: "test:0", orderId: ticketId })),
-      Command.resolve(placeOrder("test:0"), {
-        _tag: "FailedPlaceOrder",
-        commandId: "test:0",
-        failure: { _tag: "Unknown" },
-      }),
-      model((next) => {
-        expect(next.isPlacingOrder).toBe(false);
-        expect(next.pendingOrder.pipe(Option.map((pending) => pending.commandId))).toEqual(
-          Option.some("test:0"),
-        );
-        expect(next.toast.entries.map((entry) => entry.payload.message)).toEqual([
-          "Unable to reach the coffee shop. Check your connection and try again.",
-        ]);
-      }),
-      UiToast.test.drainEntry({ entryId: "app-toast-entry-0" }),
-      message(Message.ClickedSendOrder()),
-      // The same ids go out again: a reply lost after the write cannot make a second ticket.
-      Command.resolve(placeOrder("test:0"), {
-        _tag: "FailedPlaceOrder",
-        commandId: "test:0",
-        failure: { _tag: "Unknown" },
-      }),
-      UiToast.test.drainEntry({ entryId: "app-toast-entry-1" }),
+    const s = open("/shop")
+      .given(signedIn)
+      .send(Message.ClickedSendOrder())
+      .resolve(StartOrder, Message.StartedOrder({ orderId: ticketId }))
+      .fail(firstSend, { _tag: "Unknown", commandId: "command-1" })
+      .sent(ToastProvider, toast("error", unreachable));
+    expect(s.model.isPlacingOrder).toBe(false);
+    expect(Option.map(s.model.pendingOrder, (pending) => pending.commandId)).toEqual(
+      Option.some(Option.some("command-1")),
     );
+    // The same ids go out again: a reply lost after the write cannot make a second ticket.
+    s.send(Message.ClickedSendOrder())
+      .expectExact(retry("command-1"))
+      .fail(retry("command-1"), { _tag: "Unknown", commandId: "command-1" })
+      .sent(ToastProvider, toast("error", unreachable));
   });
 
   test("a refusal explains itself, and the next attempt opens a new ticket", () => {
-    story(
-      update,
-      given(signedIn),
-      message(Message.ClickedSendOrder()),
-      Command.resolve(StartOrder, Message.StartedOrder({ commandId: "test:0", orderId: ticketId })),
-      Command.resolve(placeOrder("test:0"), {
-        _tag: "FailedPlaceOrder",
-        commandId: "test:0",
-        failure: { _tag: "Rejected", rejection: new DrinkNotFound({ drinkId: "espresso" }) },
-      }),
-      model((next) => {
-        expect(Option.isNone(next.pendingOrder)).toBe(true);
-        expect(next.toast.entries.map((entry) => entry.payload.message)).toEqual([
-          '"espresso" is not on the menu.',
-        ]);
-      }),
-      UiToast.test.drainEntry({ entryId: "app-toast-entry-0" }),
-      message(Message.ClickedSendOrder()),
-      // The old ticket is finished with, so the next attempt allocates a new id.
-      Command.expectExact(StartOrder({ commandId: "test:1" })),
-      Command.resolve(
-        StartOrder({ commandId: "test:1" }),
-        Message.StartedOrder({ commandId: "test:1", orderId: ticketId }),
-      ),
-      Command.expectExact(placeOrder("test:1")),
-      Command.resolve(placeOrder("test:1"), {
-        _tag: "FailedPlaceOrder",
-        commandId: "test:1",
-        failure: { _tag: "Denied", error: new Unauthorized() },
-      }),
-      UiToast.test.drainEntry({ entryId: "app-toast-entry-1" }),
-      model((next) => expect(next.toast.entries).toEqual([])),
-    );
+    const s = open("/shop")
+      .given(signedIn)
+      .send(Message.ClickedSendOrder())
+      .resolve(StartOrder, Message.StartedOrder({ orderId: ticketId }))
+      .fail(firstSend, {
+        _tag: "Rejected",
+        commandId: "command-1",
+        rejection: new DrinkNotFound({ drinkId: "espresso" }),
+      })
+      .sent(ToastProvider, toast("error", '"espresso" is not on the menu.'));
+    expect(Option.isNone(s.model.pendingOrder)).toBe(true);
+    // The old ticket is finished with, so the next attempt opens a new one.
+    s.send(Message.ClickedSendOrder())
+      .expectExact(StartOrder)
+      .resolve(StartOrder, Message.StartedOrder({ orderId: ticketId }))
+      .expectExact(firstSend)
+      .fail(firstSend, { _tag: "Denied", commandId: "command-2", error: new Unauthorized() })
+      .sent(ToastProvider, toast("error", "Sign in to place and view orders."));
   });
 
   test("the live feed owns the list", () => {
-    story(
-      update,
-      given(signedIn),
-      message(Message.LoadedOrders({ feed: customerFeed, userId: "user-1", orders: [ticket] })),
-      model((next) => {
-        expect(dataOf(next.orders)).toEqual([ticket]);
-        expect(Option.isNone(AsyncData.getError(next.orders))).toBe(true);
-      }),
-    );
+    const s = open("/shop")
+      .given(signedIn)
+      .send(Message.LoadedOrders({ feed: customerFeed, userId: "user-1", orders: [ticket] }));
+    expect(ordersOf(s.model)).toEqual([ticket]);
+    expect(readErrors(s.model)).toEqual([]);
+  });
+
+  test("a dropped feed keeps the last tickets beside its warning", () => {
+    const s = open("/shop")
+      .given({ ...signedIn, orders: AsyncResult.success([ticket]) })
+      .send(Message.FailedOrders({ feed: customerFeed, userId: "user-1", message: "Dropped" }));
+    expect(ordersOf(s.model)).toEqual([ticket]);
+    expect(readErrors(s.model)).toEqual(["Dropped"]);
   });
 });
 
-describe("staff queue", () => {
-  const staffModel = { ...bootModel("/staff"), viewer: ViewerData.Success({ data: staff }) };
+const startBrewing = (commandId: Option.Option<string>) =>
+  runOrderAction({ commandId, orderId: ticketId, action: "start-brewing" });
 
-  test("an order action carries a command id, then shows the reply right away", () => {
-    story(
-      update,
-      given({ ...staffModel, orders: OrdersData.Success({ data: [ticket] }) }),
-      message(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" })),
-      Command.expectExact(startBrewing("test:0")),
-      model((next) => expect(next.pendingOrderId).toEqual(Option.some(ticketId))),
-      Command.resolve(startBrewing("test:0"), {
-        _tag: "SucceededStartBrewing",
-        commandId: "test:0",
-        reply: { order: orderReply("brewing") },
-        receipt: { stream: `CoffeeShop/${ticketId}`, version: 2 },
-        commits: [{ stream: `CoffeeShop/${ticketId}`, version: 2 }],
-      }),
-      UiToast.test.drainEntry({ entryId: "app-toast-entry-0" }),
-      model((next) => {
-        expect(next.pendingOrderId).toEqual(Option.none());
-        // The reply drives the toast and the pending flag; the feed still owns the queue.
-        expect(dataOf(next.orders)).toEqual([ticket]);
-      }),
+describe("staff queue", () => {
+  const staffModel: Model = {
+    ...modelOn("/staff"),
+    viewer: AsyncResult.success(staff),
+    orders: AsyncResult.success([ticket]),
+  };
+
+  test("an order action shows the reply right away", () => {
+    const s = open("/staff")
+      .given(staffModel)
+      .send(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" }))
+      .expectExact(startBrewing(Option.none()));
+    expect(s.model.pendingOrderId).toEqual(Option.some(ticketId));
+    s.resolve(startBrewing(Option.none()), committed("command-1", orderReply("brewing"), 2)).sent(
+      ToastProvider,
+      toast("success", "Latte moved to brewing."),
     );
+    expect(s.model.pendingOrderId).toEqual(Option.none());
+    // The reply drives the toast and the pending flag; the feed still owns the queue.
+    expect(ordersOf(s.model)).toEqual([ticket]);
+  });
+
+  test("an uncertain action is retried with the command id it reported", () => {
+    open("/staff")
+      .given(staffModel)
+      .send(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" }))
+      .fail(startBrewing(Option.none()), { _tag: "Unknown", commandId: "command-1" })
+      .sent(ToastProvider, toast("error", unreachable))
+      .send(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" }))
+      .expectExact(startBrewing(Option.some("command-1")));
   });
 
   test("a refused action says why, and the next attempt gets a new command id", () => {
-    story(
-      update,
-      given({ ...staffModel, orders: OrdersData.Success({ data: [ticket] }) }),
-      message(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" })),
-      Command.resolve(startBrewing("test:0"), {
-        _tag: "FailedStartBrewing",
-        commandId: "test:0",
-        failure: { _tag: "Rejected", rejection: new StaffOnly() },
-      }),
-      model((next) => {
-        expect(next.pendingOrderId).toEqual(Option.none());
-        expect(next.toast.entries.map((entry) => entry.payload.message)).toEqual([
-          "Only coffee-shop staff can do that.",
-        ]);
-      }),
-      UiToast.test.drainEntry({ entryId: "app-toast-entry-0" }),
-      message(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" })),
-      Command.expectExact(startBrewing("test:1")),
-      Command.resolve(startBrewing("test:1"), {
-        _tag: "SucceededStartBrewing",
-        commandId: "test:1",
-        reply: { order: orderReply("brewing") },
-        receipt: { stream: `CoffeeShop/${ticketId}`, version: 2 },
-        commits: [{ stream: `CoffeeShop/${ticketId}`, version: 2 }],
-      }),
-      UiToast.test.drainEntry({ entryId: "app-toast-entry-1" }),
+    const s = open("/staff")
+      .given(staffModel)
+      .send(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" }))
+      .fail(startBrewing(Option.none()), {
+        _tag: "Rejected",
+        commandId: "command-1",
+        rejection: new StaffOnly(),
+      })
+      .sent(ToastProvider, toast("error", "Only coffee-shop staff can do that."));
+    expect(s.model.pendingOrderId).toEqual(Option.none());
+    s.send(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" })).expectExact(
+      startBrewing(Option.none()),
     );
   });
 
-  test("a staff queue message from another staff account is ignored", () => {
-    story(
-      update,
-      given({ ...staffModel, orders: OrdersData.Success({ data: [ticket] }) }),
-      message(Message.LoadedOrders({ feed: staffFeed, userId: "user-9", orders: [] })),
-      model((next) => expect(dataOf(next.orders)).toEqual([ticket])),
+  test("a failure inside the open drawer also shows in the drawer", () => {
+    const s = open("/staff")
+      .given(staffModel)
+      .send(Message.ClickedInspectOrder({ orderId: ticketId }))
+      .send(Message.ClickedOrderAction({ orderId: ticketId, action: "start-brewing" }))
+      .fail(startBrewing(Option.none()), {
+        _tag: "Rejected",
+        commandId: "command-1",
+        rejection: new StaffOnly(),
+      })
+      .sent(ToastProvider, toast("error", "Only coffee-shop staff can do that."));
+    expect(s.model.detailsError).toEqual(Option.some("Only coffee-shop staff can do that."));
+    s.send(Message.RequestedCloseDetails({ reason: "escape-key" })).send(
+      Message.SettledDetails({ open: false }),
     );
+    expect(Option.isNone(s.model.selectedOrderId)).toBe(true);
+    expect(Option.isNone(s.model.detailsError)).toBe(true);
+  });
+
+  test("a staff queue message from another staff account is ignored", () => {
+    const s = open("/staff")
+      .given(staffModel)
+      .send(Message.LoadedOrders({ feed: staffFeed, userId: "user-9", orders: [] }));
+    expect(ordersOf(s.model)).toEqual([ticket]);
   });
 });
 
 describe("theme", () => {
   test("toggling persists the new preference", () => {
-    story(
-      update,
-      given(bootModel("/shop")),
-      message(Message.ClickedToggleTheme()),
-      Command.expectExact(ApplyTheme),
-      Command.resolve(ApplyTheme, Message.CompletedApplyTheme()),
-      model((next) => expect(next.theme).toBe("dark")),
-    );
+    const s = open("/shop")
+      .given(modelOn("/shop"))
+      .send(Message.ClickedToggleTheme())
+      .expectExact(ApplyTheme.make({ theme: "dark" }));
+    expect(s.model.theme).toBe("dark");
   });
 });
 
 describe("navigation", () => {
   test("going from the staff page to the shop loads the menu", () => {
-    story(
-      update,
-      given({ ...bootModel("/staff"), viewer: ViewerData.Success({ data: staff }) }),
-      message(Message.ChangedUrl({ url: url("/shop") })),
-      Command.expectHas(FetchMenu),
-      Command.resolve(FetchMenu, Message.SucceededFetchMenu({ menu: [latte] })),
-      model((next) => expect(dataOf(next.menu)).toHaveLength(1)),
-    );
+    const s = open("/staff")
+      .given({ ...modelOn("/staff"), viewer: AsyncResult.success(staff) })
+      .send(Message.ChangedRoute({ route: routeOf("/shop") }))
+      .expectHas(FetchMenu)
+      .resolve(FetchMenu, Message.SucceededFetchMenu({ menu: [latte] }));
+    expect(menuOf(s.model)).toHaveLength(1);
+  });
+
+  test("a route change closes the menu drawer and the page's overlays", () => {
+    const s = open("/staff")
+      .given({ ...modelOn("/staff"), viewer: AsyncResult.success(staff), menuOpen: true })
+      .send(Message.ClickedInspectOrder({ orderId: ticketId }))
+      .send(Message.ChangedRoute({ route: routeOf("/shop") }));
+    expect(s.model.menuOpen).toBe(false);
+    expect(s.model.detailsOpen).toBe(false);
+    expect(Option.isNone(s.model.selectedOrderId)).toBe(true);
+  });
+
+  test("the menu button opens the drawer, and Escape closes it", () => {
+    const s = open("/shop").given(modelOn("/shop")).send(Message.ClickedOpenMenu());
+    expect(s.model.menuOpen).toBe(true);
+    s.send(Message.RequestedCloseMenu({ reason: "escape-key" }));
+    expect(s.model.menuOpen).toBe(false);
+  });
+
+  test("a menu link to the page already shown still closes the drawer", () => {
+    const s = open("/shop")
+      .given({ ...modelOn("/shop"), menuOpen: true })
+      .send(Message.ClickedMenuLink());
+    expect(s.model.menuOpen).toBe(false);
   });
 
   test("switching accounts drops the previous orders", () => {
-    story(
-      update,
-      given({
-        ...bootModel("/shop"),
-        viewer: ViewerData.Success({ data: customer }),
-        orders: OrdersData.Success({ data: [ticket] }),
-      }),
-      message(
+    const s = open("/shop")
+      .given({
+        ...modelOn("/shop"),
+        viewer: AsyncResult.success(customer),
+        orders: AsyncResult.success([ticket]),
+      })
+      .send(
         Message.SucceededFetchViewer({
           viewer: { ...customer, userId: "user-9", displayName: "Bo" },
         }),
-      ),
-      Command.expectHas(FetchMenu),
-      Command.resolve(FetchMenu, Message.SucceededFetchMenu({ menu: [latte] })),
-      model((next) => expect(dataOf(next.orders)).toEqual([])),
-    );
+      )
+      .expectHas(FetchMenu);
+    expect(ordersOf(s.model)).toEqual([]);
   });
 
   test("signed-in visitors on the MCP login page continue to authorize", () => {
-    story(
-      update,
-      given(bootModel("/login/mcp")),
-      message(Message.SucceededFetchViewer({ viewer: customer })),
-      Command.expectExact(LoadExternal),
-      Command.resolve(LoadExternal, Message.CompletedLoadExternal()),
-    );
+    open("/login/mcp")
+      .given(modelOn("/login/mcp"))
+      .send(Message.SucceededFetchViewer({ viewer: customer }))
+      .expectExact(loadMcpAuthorize());
   });
 
   test("navigating to the MCP login page while signed in continues to authorize", () => {
-    story(
-      update,
-      given({
-        ...bootModel("/staff"),
-        viewer: ViewerData.Success({ data: customer }),
-        menu: MenuData.Success({ data: [latte] }),
-      }),
-      message(Message.ChangedUrl({ url: url("/login/mcp") })),
-      Command.expectExact(LoadExternal),
-      Command.resolve(LoadExternal, Message.CompletedLoadExternal()),
-    );
+    open("/staff")
+      .given({
+        ...modelOn("/staff"),
+        viewer: AsyncResult.success(customer),
+        menu: AsyncResult.success([latte]),
+      })
+      .send(Message.ChangedRoute({ route: routeOf("/login/mcp") }))
+      .expectExact(loadMcpAuthorize());
   });
 
   test("a detour through an unknown page clears the orders, and the next snapshot refills them", () => {
-    story(
-      update,
-      given({
-        ...bootModel("/shop"),
-        viewer: ViewerData.Success({ data: customer }),
-        menu: MenuData.Success({ data: [latte] }),
-        orders: OrdersData.Success({ data: [ticket] }),
-      }),
-      message(Message.ChangedUrl({ url: url("/nope") })),
-      model((next) => expect(dataOf(next.orders)).toEqual([])),
-      message(Message.ChangedUrl({ url: url("/shop") })),
-      Command.expectNone(),
-      message(Message.LoadedOrders({ feed: customerFeed, userId: "user-1", orders: [ticket] })),
-      model((next) => expect(dataOf(next.orders)).toEqual([ticket])),
-    );
+    const s = open("/shop")
+      .given({
+        ...modelOn("/shop"),
+        viewer: AsyncResult.success(customer),
+        menu: AsyncResult.success([latte]),
+        orders: AsyncResult.success([ticket]),
+      })
+      .send(Message.ChangedRoute({ route: routeOf("/nope") }));
+    expect(ordersOf(s.model)).toEqual([]);
+    s.send(Message.ChangedRoute({ route: routeOf("/shop") }))
+      .expectNone()
+      .send(Message.LoadedOrders({ feed: customerFeed, userId: "user-1", orders: [ticket] }));
+    expect(ordersOf(s.model)).toEqual([ticket]);
   });
 
   test("a feed message for another account is ignored", () => {
-    story(
-      update,
-      given({
-        ...bootModel("/shop"),
-        viewer: ViewerData.Success({ data: customer }),
-        menu: MenuData.Success({ data: [latte] }),
-        orders: OrdersData.Success({ data: [ticket] }),
-      }),
-      message(
+    const s = open("/shop")
+      .given({
+        ...modelOn("/shop"),
+        viewer: AsyncResult.success(customer),
+        menu: AsyncResult.success([latte]),
+        orders: AsyncResult.success([ticket]),
+      })
+      .send(
         Message.LoadedOrders({
           feed: { _tag: "CustomerOrders", customerId: "user-9" },
           userId: "user-9",
           orders: [],
         }),
-      ),
-      message(
+      )
+      .send(
         Message.FailedOrders({
           feed: staffFeed,
           userId: "user-2",
           message: "Live updates disconnected.",
         }),
-      ),
-      model((next) => {
-        expect(dataOf(next.orders)).toEqual([ticket]);
-        expect(Option.isNone(AsyncData.getError(next.orders))).toBe(true);
-      }),
-    );
+      );
+    expect(ordersOf(s.model)).toEqual([ticket]);
+    expect(readErrors(s.model)).toEqual([]);
   });
 });
 
-const feedOf = (pathname: string, viewer: Viewer) =>
-  Option.getOrElse(feedFor(viewer, urlToAppRoute(url(pathname))), () => "none");
+const feedOf = (path: string, viewer: Viewer) =>
+  Option.getOrElse(feedFor(viewer, routeOf(path)), () => "none");
 
 describe("feeds", () => {
   test("only the page's own feed is shown to its own viewer", () => {

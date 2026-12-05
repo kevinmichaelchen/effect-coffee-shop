@@ -1,6 +1,5 @@
 import effectStyle from "@mpsuesser/oxlint-plugin-effect";
 import { strict as effectTsgo } from "@effect/tsgo/oxlint-presets";
-import foldkit from "@foldkit/oxlint-plugin";
 import { defineConfig, type OxlintConfig } from "oxlint";
 
 // Shared Oxlint policy. Run it through `effect-tsgo --tsrs-lint oxlint`, which
@@ -124,7 +123,7 @@ const shared = defineConfig({
     "prefer-const": "error",
     eqeqeq: "error",
 
-    // Effect and Foldkit idioms that these suspicious rules misread.
+    // Effect and Effect UI idioms that these suspicious rules misread.
     // `_tag` discriminants, and Elm-style `message`/`model` re-binding.
     "no-underscore-dangle": "off",
     "no-shadow": "off",
@@ -344,11 +343,9 @@ export const backend: OxlintConfig = {
 // plugin's backend service preferences. Anti-slop's `unknown`-contract rules (no-unknown-parameters/returns,
 // no-unsafe-dictionary-type, no-runtime-typeof) stay backend-only: in the UI
 // they fire only on the worker and model-output decoders, where `unknown`
-// input is the boundary. no-module-mocking stays off until the Foldkit tests
-// stop using `vi.mock`.
+// input is the boundary. Tests fake services with Layers, never `vi.mock`.
 export const ui: OxlintConfig = {
   ...shared,
-  extends: [...shared.extends, foldkit.configs.recommended],
   jsPlugins: [
     ...effectStyle.configs.recommended.jsPlugins,
     house,
@@ -360,6 +357,7 @@ export const ui: OxlintConfig = {
     ...shared.rules,
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-module-mocking": "error",
     "anti-slop/no-reflect-apply": "error",
     "anti-slop/no-reflect-get": "error",
     "anti-slop/no-widen-then-assert": "error",
@@ -372,12 +370,10 @@ export const ui: OxlintConfig = {
   overrides: [
     ...shared.overrides,
     {
-      // Local verification scripts report to the terminal and time their own
-      // awaits; they are not Foldkit decision code.
+      // Local verification scripts report to the terminal.
       files: ["**/scripts/**"],
       rules: {
         "no-console": "off",
-        "foldkit/no-impure-call-at-decision-time": "off",
       },
     },
   ],

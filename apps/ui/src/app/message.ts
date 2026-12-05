@@ -1,24 +1,19 @@
-import { Dialog } from "@foldkit/ui";
 import { Schema } from "effect";
-import { defineMessageUnion } from "foldkit/message";
-import { UrlRequest } from "foldkit/navigation";
-import { Url } from "foldkit/url";
+import { UiSchema } from "effect/ui";
+import { DialogDismissReason } from "effect/ui/kit";
 import { LocalModel } from "#features/assistant/lib/protocol.ts";
 import { AssistantTurn } from "#features/assistant/lib/tools.ts";
 import { Viewer } from "#features/auth/lib/viewer.ts";
 import { MenuItem, OrderTicket } from "#features/coffee-shop/lib/coffee-schemas.ts";
 import { Feed } from "#app/feed.ts";
-import { AuthAction, OrderActionName, Toast } from "#app/model.ts";
+import { AuthAction, OrderActionName } from "#app/model.ts";
+import { AppRoute } from "#app/route.ts";
 
-export const Message = defineMessageUnion({
+export const Message = UiSchema.TaggedEnum({
   // Navigation
-  ClickedLink: { request: UrlRequest },
-  ChangedUrl: { url: Url },
-  CompletedNavigateInternal: {},
-  CompletedLoadExternal: {},
+  ChangedRoute: { route: AppRoute },
   // Theme
   ClickedToggleTheme: {},
-  CompletedApplyTheme: {},
   // Viewer
   SucceededFetchViewer: { viewer: Viewer },
   FailedFetchViewer: { message: Schema.String },
@@ -43,34 +38,37 @@ export const Message = defineMessageUnion({
   ChangedQuantity: { value: Schema.String },
   ChangedNotes: { value: Schema.String },
   ClickedSendOrder: {},
-  StartedOrder: { commandId: Schema.String, orderId: Schema.String },
+  StartedOrder: { orderId: Schema.String },
   SucceededPlaceOrder: { order: OrderTicket },
-  FailedPlaceOrder: { message: Schema.String, retryable: Schema.Boolean },
+  FailedPlaceOrder: { commandId: Schema.String, message: Schema.String, retryable: Schema.Boolean },
   // Receipt
   ClickedOpenMyOrders: {},
-  CompletedScrollToOrders: {},
-  GotReceiptDialogMessage: { message: Dialog.Message },
+  RequestedCloseReceipt: { reason: DialogDismissReason },
+  SettledReceipt: { open: Schema.Boolean },
   // Staff queue
   ClickedInspectOrder: { orderId: Schema.String },
   ClickedOrderAction: { orderId: Schema.String, action: OrderActionName },
   SucceededOrderAction: { order: OrderTicket },
-  FailedOrderAction: { message: Schema.String, retryable: Schema.Boolean },
-  GotDetailsDialogMessage: { message: Dialog.Message },
+  FailedOrderAction: {
+    commandId: Schema.String,
+    message: Schema.String,
+    retryable: Schema.Boolean,
+  },
+  RequestedCloseDetails: { reason: DialogDismissReason },
+  SettledDetails: { open: Schema.Boolean },
   // Session card
   ClickedCopyUserId: {},
   SucceededCopyUserId: {},
   FailedCopyUserId: {},
   // Mobile navigation drawer
   ClickedOpenMenu: {},
-  GotMenuDialogMessage: { message: Dialog.Message },
-  // Toasts
-  GotToastMessage: { message: Toast.Message },
+  RequestedCloseMenu: { reason: DialogDismissReason },
+  ClickedMenuLink: {},
   // Local AI
   ClickedEnableAssistant: {},
   DetectedWebGpu: { isSupported: Schema.Boolean },
   AcquiredAssistantWorker: {},
   FailedAcquireAssistantWorker: { message: Schema.String },
-  ReleasedAssistantWorker: {},
   CrashedAssistantWorker: { message: Schema.String },
   ReportedModelProgress: { model: LocalModel, loaded: Schema.Finite, total: Schema.Finite },
   LoadedLocalModel: { model: LocalModel },
@@ -87,7 +85,6 @@ export const Message = defineMessageUnion({
   ClickedStartRecording: {},
   AcquiredMicrophone: {},
   FailedAcquireMicrophone: { message: Schema.String },
-  ReleasedMicrophone: {},
   ClickedStopRecording: {},
   ReceivedTranscript: { recordingId: Schema.Int, text: Schema.String },
   FailedTranscript: { recordingId: Schema.Int, message: Schema.String },

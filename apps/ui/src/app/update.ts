@@ -1,9 +1,6 @@
-import * as DomainFoldkit from "@alchemy.run/domain/Foldkit";
-import { Equal, Option, Result, Schema } from "effect";
-import * as AsyncData from "foldkit/asyncData";
-import { Update } from "foldkit";
-import { UrlRequest } from "foldkit/navigation";
-import { toString as urlToString } from "foldkit/url";
+import { Equal, Option, Schema } from "effect";
+import type { Command, Component } from "effect/ui";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { toggledTheme } from "@effect-coffee-shop/ui-kit/components/theme";
 import { anonymousViewer } from "#features/auth/lib/viewer.ts";
 import { DrinkSize, Milk, Temperature } from "#features/coffee-shop/lib/coffee-schemas.ts";
@@ -12,38 +9,27 @@ import { getOrderTitle } from "#features/coffee-shop/lib/order-display.ts";
 import type { OrderDraft, OrderTicket } from "#features/coffee-shop/lib/coffee.ts";
 import {
   ApplyTheme,
+  type AskAssistant,
   CopyUserId,
   FetchMenu,
   FetchViewer,
-  LoadExternal,
-  NavigateInternal,
+  type LoadLocalModel,
+  loadMcpAuthorize,
   placeOrder,
   runOrderAction,
   RunPasskeyAuth,
   ScrollToOrders,
   StartOrder,
+  type TranscribeRecording,
 } from "#app/command.ts";
 import {
-  foldDetails,
-  foldMenu,
-  foldReceipt,
-  closeDetails,
-  closeMenu,
-  closeReceipt,
-  openDetails,
-  openMenu,
-  openReceipt,
-} from "#app/dialogs.ts";
-import {
+  abandonInteraction,
   enableAssistant,
   enableVoice,
-  abandonInteraction,
   receiveCrash,
+  receiveLoaded,
   receiveLoadFailed,
   receiveMicrophone,
-  receiveWorkerAcquired,
-  receiveWorkerReleased,
-  receiveLoaded,
   receiveProgress,
   receiveRecordingFailed,
   receiveTranscript,
@@ -51,6 +37,7 @@ import {
   receiveTurn,
   receiveTurnFailed,
   receiveWebGpu,
+  receiveWorkerStarted,
   settleTurn,
   startRecording,
   stopRecording,
@@ -60,20 +47,51 @@ import {
 } from "#app/assistant.ts";
 import { composerFor, selectDrink, toInt } from "#app/draft.ts";
 import { feedFor, type Feed } from "#app/feed.ts";
-import { Message } from "../message.ts";
-import {
-  MenuData,
-  OrdersData,
-  ViewerData,
-  menuOf,
-  viewerOf,
-  type AuthAction,
-  type Model,
-  type OrderActionName,
-} from "#app/model.ts";
-import type { UpdateReturn, UpdateStep } from "#app/resources.ts";
-import { type AppRoute, mcpAuthorizePath, urlToAppRoute } from "#app/route.ts";
-import { foldToast, withToast } from "#app/toast.ts";
+import { Message } from "#app/message.ts";
+import { menuOf, viewerOf, type AuthAction, type Model, type OrderActionName } from "#app/model.ts";
+import type { AppRoute } from "#app/route.ts";
+
+/** Every Command `update` issues, needing the services of the ones that run outside the framework. */
+type AppCommand = Command.Command<
+  Message | Component.Noop,
+  Command.Requirements<
+    | ReturnType<typeof FetchViewer.make>
+    | ReturnType<typeof RunPasskeyAuth.make>
+    | ReturnType<typeof FetchMenu.make>
+    | ReturnType<typeof placeOrder>
+    | ReturnType<typeof runOrderAction>
+    | ReturnType<typeof loadMcpAuthorize>
+    | ReturnType<typeof LoadLocalModel.make>
+    | ReturnType<typeof AskAssistant.make>
+    | ReturnType<typeof TranscribeRecording.make>
+  >
+>;
+
+/** A toast the page shows for one outcome. */
+interface Toast {
+  readonly kind: "success" | "error";
+  readonly message: string;
+}
+
+/**
+ * What an update function returns: the next Model, the Commands to run, and
+ * at most one toast. The component turns it into an Effect UI step.
+ */
+export interface Return {
+  readonly model: Model;
+  readonly commands?: ReadonlyArray<AppCommand>;
+  readonly toast?: Toast;
+}
+
+const withCommands = (result: Return, ...commands: ReadonlyArray<AppCommand>): Return => ({
+  ...result,
+  commands: [...(result.commands ?? []), ...commands],
+});
+
+const withToast = (result: Return, kind: Toast["kind"], message: string): Return => ({
+  ...result,
+  toast: { kind, message },
+});
 
 // SESSION
 
@@ -85,10 +103,8 @@ const userIdOf = (model: Model): Option.Option<string> => {
 const wantsMenu = (model: Model): boolean =>
   (model.route._tag === "Shop" || model.route._tag === "McpLogin") && menuOf(model).length === 0;
 
-const withMenuFetch = (result: UpdateReturn): UpdateReturn =>
-  wantsMenu(result.model)
-    ? { model: result.model, commands: [...(result.commands ?? []), FetchMenu()] }
-    : result;
+const withMenuFetch = (result: Return): Return =>
+  wantsMenu(result.model) ? withCommands(result, FetchMenu.make()) : result;
 
 /** Orders survive only a move that keeps the same account watching the same feed. */
 const keepsOrders = (before: Model, after: Model): boolean =>
@@ -101,19 +117,20 @@ const isCurrentFeed = (model: Model, feed: Feed, userId: string): boolean =>
   Option.contains(userIdOf(model), userId);
 
 /** Stores the feed's snapshot; an open drawer whose ticket disappeared closes. */
-const applyOrders = (model: Model, orders: readonly OrderTicket[]): UpdateReturn => {
-  const next: Model = { ...model, orders: OrdersData.Success({ data: orders }) };
+const applyOrders = (model: Model, orders: readonly OrderTicket[]): Model => {
+  const next: Model = { ...model, orders: AsyncResult.success(orders) };
   const vanished = Option.exists(
     next.selectedOrderId,
     (id) => !orders.some((order) => order.id === id),
   );
-  return vanished ? closeDetails({ ...next, detailsError: Option.none() }) : { model: next };
+  return vanished ? { ...next, detailsOpen: false, detailsError: Option.none() } : next;
 };
 
 const withoutOrders = (model: Model): Model => ({
   ...model,
-  orders: OrdersData.Success({ data: [] }),
+  orders: AsyncResult.success([]),
   selectedOrderId: Option.none(),
+  detailsOpen: false,
 });
 
 /** Leaving an account behind: its pending action, copy feedback and orders go with it. */
@@ -127,103 +144,108 @@ const withoutAccountState = (model: Model): Model => ({
   copyState: "idle",
 });
 
-/** A route change also dismisses overlays that belonged to the page being left. */
-const closeOverlays: UpdateStep = (model) =>
-  Update.combine(model, [
-    ...(Option.isSome(model.selectedOrderId) ? [closeDetails] : []),
-    ...(Option.isSome(model.receipt) ? [closeReceipt] : []),
-  ]);
+/**
+ * A route change dismisses the overlays of the page being left. Their
+ * dialogs leave with that page, so nothing settles them: clear them here.
+ */
+const withoutOverlays = (model: Model): Model => ({
+  ...model,
+  menuOpen: false,
+  receiptOpen: false,
+  receipt: Option.none(),
+  detailsOpen: false,
+  selectedOrderId: Option.none(),
+  detailsError: Option.none(),
+});
 
 /** Signed-in visitors on the MCP login page continue straight to authorization. */
-const continueMcp = (result: UpdateReturn): UpdateReturn =>
+const continueMcp = (result: Return): Return =>
   result.model.route._tag === "McpLogin" && viewerOf(result.model).kind !== "anonymous"
-    ? {
-        model: result.model,
-        commands: [...(result.commands ?? []), LoadExternal({ href: mcpAuthorizePath })],
-      }
+    ? withCommands(result, loadMcpAuthorize())
     : result;
 
 // COMPOSER
 
-const editDraft =
-  (change: (draft: OrderDraft) => OrderDraft) =>
-  (model: Model): UpdateReturn =>
-    Option.match(composerFor(menuOf(model), model.draft), {
-      onNone: () => ({ model }),
-      onSome: ({ draft }) => ({ model: { ...model, draft: Option.some(change(draft)) } }),
-    });
+const editDraft = (model: Model, change: (draft: OrderDraft) => OrderDraft): Model =>
+  Option.match(composerFor(menuOf(model), model.draft), {
+    onNone: () => model,
+    onSome: ({ draft }) => ({ ...model, draft: Option.some(change(draft)) }),
+  });
 
 const decodedOr = <A, I>(schema: Schema.Codec<A, I>, value: string, fallback: A): A =>
   Option.getOrElse(Schema.decodeUnknownOption(schema)(value), () => fallback);
 
 // AUTH
 
-const startAuth =
-  (action: AuthAction) =>
-  (model: Model): UpdateReturn => {
-    if (action === "create-account" && model.displayName.trim().length === 0) {
-      return {
+const startAuth = (model: Model, action: AuthAction): Return =>
+  action === "create-account" && model.displayName.trim().length === 0
+    ? {
         model: {
           ...model,
           authError: Option.some("Enter the name you want printed on your orders."),
         },
+      }
+    : {
+        model: { ...model, pendingAuth: Option.some(action), authError: Option.none() },
+        commands: [RunPasskeyAuth.make({ action, displayName: model.displayName.trim() })],
       };
-    }
-    return {
-      model: { ...model, pendingAuth: Option.some(action), authError: Option.none() },
-      commands: [RunPasskeyAuth({ action, displayName: model.displayName.trim() })],
-    };
-  };
 
-const afterAuth =
-  (action: AuthAction) =>
-  (model: Model): UpdateReturn => {
-    // Signing out drops the viewer at once, so the open feed closes before it can refill orders.
-    const signedOut: Model =
-      action === "sign-out"
-        ? { ...model, viewer: ViewerData.Success({ data: anonymousViewer }) }
-        : model;
-    const cleared: Model = { ...withoutAccountState(signedOut), pendingAuth: Option.none() };
-    return action !== "sign-out" && cleared.route._tag === "McpLogin"
-      ? { model: cleared, commands: [LoadExternal({ href: mcpAuthorizePath })] }
-      : { model: cleared, commands: [FetchViewer()] };
-  };
+const afterAuth = (model: Model, action: AuthAction): Return => {
+  // Signing out drops the viewer at once, so the open feed closes before it can refill orders.
+  const signedOut: Model =
+    action === "sign-out" ? { ...model, viewer: AsyncResult.success(anonymousViewer) } : model;
+  const cleared: Model = { ...withoutAccountState(signedOut), pendingAuth: Option.none() };
+  return action !== "sign-out" && cleared.route._tag === "McpLogin"
+    ? { model: cleared, commands: [loadMcpAuthorize()] }
+    : { model: cleared, commands: [FetchViewer.make()] };
+};
 
 /** Only the customer who placed it, still on the customer page, gets the receipt. */
-const receiveOrderPlaced = (model: Model, order: OrderTicket): UpdateReturn =>
+const receiveOrderPlaced = (model: Model, order: OrderTicket): Return =>
   model.route._tag !== "Shop" || !Option.contains(userIdOf(model), order.ownerUserId)
     ? { model: { ...model, isPlacingOrder: false } }
-    : Update.combine(
-        { ...model, isPlacingOrder: false, draft: Option.none(), receipt: Option.some(order) },
-        [openReceipt, withToast("success", `Ticket ${order.id} queued for your account.`)],
-      );
+    : {
+        model: {
+          ...model,
+          isPlacingOrder: false,
+          draft: Option.none(),
+          receipt: Option.some(order),
+          receiptOpen: true,
+        },
+        toast: { kind: "success", message: `Ticket ${order.id} queued for your account.` },
+      };
 
 /** A modal drawer hides the toast region, so the failure also shows inside that ticket's drawer. */
 const receiveOrderActionFailed = (
   model: Model,
+  commandId: string,
   message: string,
   retryable: boolean,
-): UpdateReturn =>
-  withToast(
-    "error",
-    message,
-  )({
+): Return => ({
+  model: {
     ...model,
     pendingOrderId: Option.none(),
-    // A refusal is final; an unknown outcome keeps its ids for the retry.
-    orderActionAttempt: retryable ? model.orderActionAttempt : Option.none(),
+    // A refusal is final; an unknown outcome keeps its command id for the retry.
+    orderActionAttempt: retryable
+      ? Option.map(model.orderActionAttempt, (attempt) => ({
+          ...attempt,
+          commandId: Option.some(commandId),
+        }))
+      : Option.none(),
     detailsError: Option.filter(
       Option.map(model.selectedOrderId, () => message),
       () => Equal.equals(model.selectedOrderId, model.pendingOrderId),
     ),
-  });
+  },
+  toast: { kind: "error", message },
+});
 
 /**
  * Sends the draft as a new ticket. An attempt whose outcome was unknown is
  * sent again with its own ids, so the write cannot land twice; a draft that
  * changed since starts a new ticket.
  */
-const sendOrder = (model: Model): UpdateReturn =>
+const sendOrder = (model: Model): Return =>
   Option.match(composerFor(menuOf(model), model.draft), {
     onNone: () => ({ model }),
     onSome: ({ draft }) => {
@@ -237,26 +259,22 @@ const sendOrder = (model: Model): UpdateReturn =>
             // StartOrder has not answered yet, so there is no ticket to address.
             onNone: () => ({ model }),
             onSome: (orderId) => ({
-              model: settleTurn({
-                ...model,
-                isPlacingOrder: true,
-                pendingOrder: Option.some(pending),
-              }),
-              commands: [placeOrder({ commandId: pending.commandId, orderId, request })],
+              model: settleTurn({ ...model, isPlacingOrder: true }),
+              commands: [placeOrder({ orderId, commandId: pending.commandId, request })],
             }),
           }),
-        onNone: () => {
-          const { commandId, commandIds } = DomainFoldkit.next(model.commandIds);
-          return {
-            model: settleTurn({
-              ...model,
-              commandIds,
-              isPlacingOrder: true,
-              pendingOrder: Option.some({ commandId, orderId: Option.none(), request }),
+        onNone: () => ({
+          model: settleTurn({
+            ...model,
+            isPlacingOrder: true,
+            pendingOrder: Option.some({
+              orderId: Option.none(),
+              commandId: Option.none(),
+              request,
             }),
-            commands: [StartOrder({ commandId })],
-          };
-        },
+          }),
+          commands: [StartOrder.make()],
+        }),
       });
     },
   });
@@ -265,216 +283,232 @@ const sendOrder = (model: Model): UpdateReturn =>
  * Runs one staff action. A retry of an action whose outcome was unknown goes
  * out with the same command id, so the ticket moves once.
  */
-const runAction = (model: Model, orderId: string, action: OrderActionName): UpdateReturn => {
+const runAction = (model: Model, orderId: string, action: OrderActionName): Return => {
   const retry = Option.filter(
     model.orderActionAttempt,
     (attempt) => attempt.orderId === orderId && attempt.action === action,
   );
-  const pending: Model = settleTurn({
-    ...model,
-    pendingOrderId: Option.some(orderId),
-    detailsError: Option.none(),
-  });
-  return Option.match(retry, {
-    onSome: (attempt) => ({ model: pending, commands: [runOrderAction(attempt)] }),
-    onNone: () => {
-      const { commandId, commandIds } = DomainFoldkit.next(model.commandIds);
-      const attempt = { commandId, orderId, action };
-      return {
-        model: { ...pending, commandIds, orderActionAttempt: Option.some(attempt) },
-        commands: [runOrderAction(attempt)],
-      };
-    },
-  });
+  const attempt = Option.getOrElse(retry, () => ({
+    commandId: Option.none<string>(),
+    orderId,
+    action,
+  }));
+  return {
+    model: settleTurn({
+      ...model,
+      pendingOrderId: Option.some(orderId),
+      orderActionAttempt: Option.some(attempt),
+      detailsError: Option.none(),
+    }),
+    commands: [runOrderAction(attempt)],
+  };
 };
 
 // UPDATE
 
-export const update = (model: Model, message: Message): UpdateReturn =>
-  Message.match<UpdateReturn>(message, {
-    ClickedLink: ({ request }) =>
-      UrlRequest.match<UpdateReturn>(request, {
-        Internal: ({ url }) =>
-          Update.combine(model, [
-            closeMenu,
-            (next) => ({ model: next, commands: [NavigateInternal({ url: urlToString(url) })] }),
-          ]),
-        External: ({ href }) => ({ model, commands: [LoadExternal({ href })] }),
-      }),
-
-    ChangedUrl: ({ url }) => {
-      const moved: Model = abandonInteraction({ ...model, route: urlToAppRoute(url) });
-      const left = closeOverlays(keepsOrders(model, moved) ? moved : withoutOrders(moved));
-      const arrived = continueMcp(withMenuFetch({ model: left.model }));
-      return {
-        model: arrived.model,
-        commands: [...(left.commands ?? []), ...(arrived.commands ?? [])],
-      };
+export const update = (model: Model, message: Message): Return =>
+  Message.match(message, {
+    ChangedRoute: ({ route }): Return => {
+      const moved: Model = abandonInteraction({ ...model, route });
+      const left = withoutOverlays(keepsOrders(model, moved) ? moved : withoutOrders(moved));
+      return continueMcp(withMenuFetch({ model: left }));
     },
 
-    ClickedToggleTheme: () => {
+    ClickedToggleTheme: (): Return => {
       const theme = toggledTheme(model.theme);
-      return { model: { ...model, theme }, commands: [ApplyTheme({ theme })] };
+      return { model: { ...model, theme }, commands: [ApplyTheme.make({ theme })] };
     },
 
-    SucceededFetchViewer: ({ viewer }) => {
-      const settled: Model = { ...model, viewer: ViewerData.Success({ data: viewer }) };
+    SucceededFetchViewer: ({ viewer }): Return => {
+      const settled: Model = { ...model, viewer: AsyncResult.success(viewer) };
       const next = keepsOrders(model, settled) ? settled : withoutAccountState(settled);
       // Someone already signed in who lands on the MCP login page continues straight on.
       return next.route._tag === "McpLogin" && viewer.kind !== "anonymous"
-        ? { model: next, commands: [LoadExternal({ href: mcpAuthorizePath })] }
+        ? { model: next, commands: [loadMcpAuthorize()] }
         : withMenuFetch({ model: next });
     },
-    FailedFetchViewer: ({ message }) => ({
-      model: { ...model, viewer: ViewerData.Failure({ error: message }) },
+    FailedFetchViewer: ({ message }): Return => ({
+      model: { ...model, viewer: AsyncResult.fail(message) },
     }),
 
-    ChangedDisplayName: ({ value }) => ({ model: { ...model, displayName: value } }),
-    ClickedCreateAccount: () => startAuth("create-account")(model),
-    ClickedSignIn: () => startAuth("sign-in")(model),
-    ClickedSignOut: () => startAuth("sign-out")(model),
-    SucceededAuth: ({ action }) => afterAuth(action)(model),
-    FailedAuth: ({ message }) => ({
+    ChangedDisplayName: ({ value }): Return => ({ model: { ...model, displayName: value } }),
+    ClickedCreateAccount: () => startAuth(model, "create-account"),
+    ClickedSignIn: () => startAuth(model, "sign-in"),
+    ClickedSignOut: () => startAuth(model, "sign-out"),
+    SucceededAuth: ({ action }) => afterAuth(model, action),
+    FailedAuth: ({ message }): Return => ({
       model: { ...model, pendingAuth: Option.none(), authError: Option.some(message) },
     }),
 
-    SucceededFetchMenu: ({ menu }) => ({
-      model: { ...model, menu: MenuData.Success({ data: menu }) },
+    SucceededFetchMenu: ({ menu }): Return => ({
+      model: { ...model, menu: AsyncResult.success(menu) },
     }),
-    FailedFetchMenu: ({ message }) => ({
-      model: { ...model, menu: AsyncData.settle(model.menu, Result.fail(message)) },
+    // A failed refresh keeps the last menu beside its error.
+    FailedFetchMenu: ({ message }): Return => ({
+      model: {
+        ...model,
+        menu: AsyncResult.failWithPrevious(message, { previous: Option.some(model.menu) }),
+      },
     }),
 
     // A feed message counts only while the page still shows that feed.
-    LoadedOrders: ({ feed, userId, orders }) =>
-      isCurrentFeed(model, feed, userId) ? applyOrders(model, orders) : { model },
-    FailedOrders: ({ feed, userId, message }) =>
-      isCurrentFeed(model, feed, userId)
-        ? { model: { ...model, orders: AsyncData.settle(model.orders, Result.fail(message)) } }
-        : { model },
+    LoadedOrders: ({ feed, userId, orders }): Return => ({
+      model: isCurrentFeed(model, feed, userId) ? applyOrders(model, orders) : model,
+    }),
+    FailedOrders: ({ feed, userId, message }): Return => ({
+      model: isCurrentFeed(model, feed, userId)
+        ? {
+            ...model,
+            orders: AsyncResult.failWithPrevious(message, { previous: Option.some(model.orders) }),
+          }
+        : model,
+    }),
 
-    ClickedSelectDrink: ({ drinkId }) => ({
+    ClickedSelectDrink: ({ drinkId }): Return => ({
       model: { ...model, draft: selectDrink(menuOf(model), model.draft, drinkId) },
     }),
-    ChangedDrinkSize: ({ value }) =>
-      editDraft((draft) => ({ ...draft, size: decodedOr(DrinkSize, value, draft.size) }))(model),
-    ChangedMilk: ({ value }) =>
-      editDraft((draft) => ({ ...draft, milk: decodedOr(Milk, value, draft.milk) }))(model),
-    ChangedTemperature: ({ value }) =>
-      editDraft((draft) => ({
+    ChangedDrinkSize: ({ value }): Return => ({
+      model: editDraft(model, (draft) => ({
+        ...draft,
+        size: decodedOr(DrinkSize, value, draft.size),
+      })),
+    }),
+    ChangedMilk: ({ value }): Return => ({
+      model: editDraft(model, (draft) => ({ ...draft, milk: decodedOr(Milk, value, draft.milk) })),
+    }),
+    ChangedTemperature: ({ value }): Return => ({
+      model: editDraft(model, (draft) => ({
         ...draft,
         temperature: decodedOr(Temperature, value, draft.temperature),
-      }))(model),
-    ChangedShots: ({ value }) =>
-      editDraft((draft) => ({ ...draft, shots: toInt(value, 0) }))(model),
-    ChangedQuantity: ({ value }) =>
-      editDraft((draft) => ({ ...draft, quantity: Math.max(toInt(value, 1), 1) }))(model),
-    ChangedNotes: ({ value }) => editDraft((draft) => ({ ...draft, notes: value }))(model),
+      })),
+    }),
+    ChangedShots: ({ value }): Return => ({
+      model: editDraft(model, (draft) => ({ ...draft, shots: toInt(value, 0) })),
+    }),
+    ChangedQuantity: ({ value }): Return => ({
+      model: editDraft(model, (draft) => ({ ...draft, quantity: Math.max(toInt(value, 1), 1) })),
+    }),
+    ChangedNotes: ({ value }): Return => ({
+      model: editDraft(model, (draft) => ({ ...draft, notes: value })),
+    }),
 
-    ClickedSendOrder: () => (model.isPlacingOrder ? { model } : sendOrder(model)),
-    StartedOrder: ({ commandId, orderId }) =>
-      Option.match(model.pendingOrder, {
-        onNone: () => ({ model }),
-        onSome: (pending) =>
-          pending.commandId === commandId
-            ? {
-                model: {
-                  ...model,
-                  pendingOrder: Option.some({ ...pending, orderId: Option.some(orderId) }),
-                },
-                commands: [placeOrder({ commandId, orderId, request: pending.request })],
-              }
-            : { model },
-      }),
+    ClickedSendOrder: (): Return => (model.isPlacingOrder ? { model } : sendOrder(model)),
+    StartedOrder: ({ orderId }): Return =>
+      Option.match(
+        Option.filter(model.pendingOrder, (pending) => Option.isNone(pending.orderId)),
+        {
+          onNone: () => ({ model }),
+          onSome: (pending) => ({
+            model: {
+              ...model,
+              pendingOrder: Option.some({ ...pending, orderId: Option.some(orderId) }),
+            },
+            commands: [placeOrder({ orderId, commandId: Option.none(), request: pending.request })],
+          }),
+        },
+      ),
     SucceededPlaceOrder: ({ order }) =>
       receiveOrderPlaced({ ...model, pendingOrder: Option.none() }, order),
-    FailedPlaceOrder: ({ message, retryable }) =>
-      withToast(
-        "error",
-        message,
-      )({
+    FailedPlaceOrder: ({ commandId, message, retryable }): Return => ({
+      model: {
         ...model,
         isPlacingOrder: false,
         // A refusal is final; an unknown outcome keeps its ids for the retry.
-        pendingOrder: retryable ? model.pendingOrder : Option.none(),
-      }),
+        pendingOrder: retryable
+          ? Option.map(model.pendingOrder, (pending) => ({
+              ...pending,
+              commandId: Option.some(commandId),
+            }))
+          : Option.none(),
+      },
+      toast: { kind: "error", message },
+    }),
 
-    ClickedOpenMyOrders: () =>
-      Update.combine(model, [
-        closeReceipt,
-        (next) => ({ model: next, commands: [ScrollToOrders()] }),
-      ]),
-    CompletedScrollToOrders: () => ({ model }),
-    GotReceiptDialogMessage: ({ message }) => foldReceipt(model, message),
+    ClickedOpenMyOrders: (): Return => ({
+      model: { ...model, receiptOpen: false },
+      commands: [ScrollToOrders.make()],
+    }),
+    RequestedCloseReceipt: (): Return => ({ model: { ...model, receiptOpen: false } }),
+    SettledReceipt: ({ open }): Return => ({
+      model: open ? model : { ...model, receipt: Option.none() },
+    }),
 
-    ClickedInspectOrder: ({ orderId }) =>
-      openDetails({ ...model, selectedOrderId: Option.some(orderId), detailsError: Option.none() }),
-    ClickedOrderAction: ({ orderId, action }) =>
+    ClickedInspectOrder: ({ orderId }): Return => ({
+      model: {
+        ...model,
+        selectedOrderId: Option.some(orderId),
+        detailsOpen: true,
+        detailsError: Option.none(),
+      },
+    }),
+    ClickedOrderAction: ({ orderId, action }): Return =>
       Option.isSome(model.pendingOrderId) ? { model } : runAction(model, orderId, action),
     SucceededOrderAction: ({ order }) =>
       withToast(
+        {
+          model: {
+            ...model,
+            pendingOrderId: Option.none(),
+            orderActionAttempt: Option.none(),
+            detailsError: Option.none(),
+          },
+        },
         "success",
         `${getOrderTitle(order)} moved to ${order.status}.`,
-      )({
-        ...model,
-        pendingOrderId: Option.none(),
-        orderActionAttempt: Option.none(),
-        detailsError: Option.none(),
-      }),
-    // A modal drawer hides the toast region, so a failure also shows inside the drawer.
-    FailedOrderAction: ({ message, retryable }) =>
-      receiveOrderActionFailed(model, message, retryable),
-    ClickedCopyUserId: () => {
+      ),
+    FailedOrderAction: ({ commandId, message, retryable }) =>
+      receiveOrderActionFailed(model, commandId, message, retryable),
+    RequestedCloseDetails: (): Return => ({ model: { ...model, detailsOpen: false } }),
+    SettledDetails: ({ open }): Return => ({
+      model: open
+        ? model
+        : { ...model, selectedOrderId: Option.none(), detailsError: Option.none() },
+    }),
+
+    ClickedCopyUserId: (): Return => {
       const viewer = viewerOf(model);
       return viewer.kind === "anonymous"
         ? { model }
-        : { model, commands: [CopyUserId({ userId: viewer.userId })] };
+        : { model, commands: [CopyUserId.make({ userId: viewer.userId })] };
     },
-    SucceededCopyUserId: () => ({ model: { ...model, copyState: "copied" } }),
-    FailedCopyUserId: () => ({ model: { ...model, copyState: "failed" } }),
-    GotDetailsDialogMessage: ({ message }) => foldDetails(model, message),
+    SucceededCopyUserId: (): Return => ({ model: { ...model, copyState: "copied" } }),
+    FailedCopyUserId: (): Return => ({ model: { ...model, copyState: "failed" } }),
 
-    ClickedOpenMenu: () => openMenu(model),
-    GotMenuDialogMessage: ({ message }) => foldMenu(model, message),
-
-    GotToastMessage: ({ message }) => foldToast(model, message),
+    ClickedOpenMenu: (): Return => ({ model: { ...model, menuOpen: true } }),
+    RequestedCloseMenu: (): Return => ({ model: { ...model, menuOpen: false } }),
+    // The router reports only a route change, so a link to the page already shown closes the drawer here.
+    ClickedMenuLink: (): Return => ({ model: { ...model, menuOpen: false } }),
 
     ClickedEnableAssistant: () => enableAssistant(model),
     DetectedWebGpu: ({ isSupported }) => receiveWebGpu(model, isSupported),
-    AcquiredAssistantWorker: () => receiveWorkerAcquired(model),
+    AcquiredAssistantWorker: () => receiveWorkerStarted(model),
     FailedAcquireAssistantWorker: ({ message }) => receiveLoadFailed(model, "text", message),
-    ReleasedAssistantWorker: () => receiveWorkerReleased(model),
     CrashedAssistantWorker: ({ message }) => receiveCrash(model, message),
     ReportedModelProgress: ({ model: which, loaded, total }) =>
       receiveProgress(model, which, loaded, total),
     LoadedLocalModel: ({ model: which }) => receiveLoaded(model, which),
     FailedLoadLocalModel: ({ model: which, message }) => receiveLoadFailed(model, which, message),
     ClickedEnableVoice: () => enableVoice(model),
-    ChangedAssistantPrompt: ({ value }) => ({
+    ChangedAssistantPrompt: ({ value }): Return => ({
       model: { ...model, assistant: { ...model.assistant, prompt: value } },
     }),
     SubmittedAssistantPrompt: () => submitPrompt(model),
     ReceivedAssistantTurn: ({ requestId, turn }) => receiveTurn(model, requestId, turn),
     FailedAssistantTurn: ({ requestId, message }) => receiveTurnFailed(model, requestId, message),
     ClickedUndoAssistantEdit: () => undoEdit(model),
-    ClickedDismissAssistantTurn: () => ({ model: settleTurn(model) }),
+    ClickedDismissAssistantTurn: (): Return => ({ model: settleTurn(model) }),
     ClickedUseUsual: () => useUsual(model),
     ClickedStartRecording: () => startRecording(model),
     AcquiredMicrophone: () => receiveMicrophone(model),
     FailedAcquireMicrophone: ({ message }) => receiveRecordingFailed(model, message),
-    ReleasedMicrophone: () => ({ model }),
     ClickedStopRecording: () => stopRecording(model),
     ReceivedTranscript: ({ recordingId, text }) => receiveTranscript(model, recordingId, text),
     FailedTranscript: ({ recordingId, message }) =>
       receiveTranscriptFailed(model, recordingId, message),
-
-    CompletedNavigateInternal: () => ({ model }),
-    CompletedLoadExternal: () => ({ model }),
-    CompletedApplyTheme: () => ({ model }),
   });
 
 /** What the app asks for when it boots on a route. */
-export const bootCommands = (route: AppRoute) =>
+export const bootCommands = (route: AppRoute): ReadonlyArray<AppCommand> =>
   route._tag === "NotFound" || route._tag === "Staff"
-    ? [FetchViewer()]
-    : [FetchViewer(), FetchMenu()];
+    ? [FetchViewer.make()]
+    : [FetchViewer.make(), FetchMenu.make()];
