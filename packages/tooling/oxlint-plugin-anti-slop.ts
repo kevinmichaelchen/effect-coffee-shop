@@ -4,7 +4,7 @@ import { maxTernaryDepthRule } from "./vendor/anti-slop/src/rules/max-ternary-de
 import { noReprovideAmbientServiceRule } from "./vendor/anti-slop/src/rules/no-reprovide-ambient-service.ts";
 
 // Rules vendored unmodified from k-mistele/anti-slop (rule-sources.json records the commit).
-// The rest of anti-slop reaches us through @mpsuesser/oxlint-plugin-effect.
+// The rest of anti-slop reaches us through @enfect/oxlint.
 export default eslintCompatPlugin({
   meta: { name: "anti-slop" },
   rules: {

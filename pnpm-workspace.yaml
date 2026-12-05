@@ -29,15 +29,15 @@ catalog:
   "@effect/vitest": "4.2.0"
   "@huggingface/tokenizers": "0.2.0"
   "@huggingface/transformers": "4.3.2"
-  "@mpsuesser/oxlint-plugin-effect": "0.6.0"
+  "@enfect/oxlint": "0.10.1"
   "@oxlint/plugins": "1.96.0"
   "@simplewebauthn/browser": "14.0.0"
   "@simplewebauthn/server": "14.1.0"
   "@tailwindcss/vite": "4.3.5"
   "@types/node": "26.6.11"
-  "@yielded/auth": "0.1.0-beta.49"
-  "@yielded/auth-persistence": "0.1.0-beta.49"
-  "@yielded/auth-simplewebauthn": "0.1.0-beta.49"
+  "@yielded/auth": "0.1.0-beta.50"
+  "@yielded/auth-persistence": "0.1.0-beta.50"
+  "@yielded/auth-simplewebauthn": "0.1.0-beta.50"
   "alchemy": "2.0.0-beta.88"
   "class-variance-authority": "0.7.1"
   "clsx": "2.1.1"
@@ -68,7 +68,7 @@ overrides:
   "effect": "4.2.0"
 
 patchedDependencies:
-  "@yielded/auth-persistence@0.1.0-beta.49": "patches/@yielded__auth-persistence@0.1.0-beta.49.patch"
+  "@yielded/auth-persistence@0.1.0-beta.50": "patches/@yielded__auth-persistence@0.1.0-beta.50.patch"
   "@alchemy.run/rivet@2.0.0-beta.88": "patches/@alchemy.run__rivet@2.0.0-beta.88.patch"
 
 minimumReleaseAge: 1440

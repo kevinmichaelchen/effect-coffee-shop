@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
-    "@mpsuesser/oxlint-plugin-effect": "catalog:",
+    "@enfect/oxlint": "catalog:",
     "@oxlint/plugins": "catalog:",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",

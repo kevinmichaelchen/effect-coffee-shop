@@ -207,15 +207,15 @@ catalogs:
     '@effect/tsgo':
       specifier: 0.76.0
       version: 0.76.0
+    '@enfect/oxlint':
+      specifier: 0.10.1
+      version: 0.10.1
     '@huggingface/tokenizers':
       specifier: 0.2.0
       version: 0.2.0
     '@huggingface/transformers':
       specifier: 4.3.2
       version: 4.3.2
-    '@mpsuesser/oxlint-plugin-effect':
-      specifier: 0.6.0
-      version: 0.6.0
     '@oxlint/plugins':
       specifier: 1.96.0
       version: 1.96.0
@@ -232,14 +232,14 @@ catalogs:
       specifier: 26.6.11
       version: 26.6.11
     '@yielded/auth':
-      specifier: 0.1.0-beta.49
-      version: 0.1.0-beta.49
+      specifier: 0.1.0-beta.50
+      version: 0.1.0-beta.50
     '@yielded/auth-persistence':
-      specifier: 0.1.0-beta.49
-      version: 0.1.0-beta.49
+      specifier: 0.1.0-beta.50
+      version: 0.1.0-beta.50
     '@yielded/auth-simplewebauthn':
-      specifier: 0.1.0-beta.49
-      version: 0.1.0-beta.49
+      specifier: 0.1.0-beta.50
+      version: 0.1.0-beta.50
     class-variance-authority:
       specifier: 0.7.1
       version: 0.7.1
@@ -295,7 +295,7 @@ overrides:
 
 patchedDependencies:
   '@alchemy.run/rivet@2.0.0-beta.88': 9cb4d436cc34ff2a9557ac17e32eea8d67600ce1c05cc9d0aafb2e78a7af1465
-  '@yielded/auth-persistence@0.1.0-beta.49': 772dfd3480632772af310130743564676b4f72de13cfd95a86061926ea5cd035
+  '@yielded/auth-persistence@0.1.0-beta.50': 772dfd3480632772af310130743564676b4f72de13cfd95a86061926ea5cd035
 
 importers:
 
@@ -375,10 +375,10 @@ importers:
         version: 14.0.0
       '@yielded/auth':
         specifier: 'catalog:'
-        version: 0.1.0-beta.49(effect@4.2.0)
+        version: 0.1.0-beta.50(effect@4.2.0)
       '@yielded/auth-simplewebauthn':
         specifier: 'catalog:'
-        version: 0.1.0-beta.49(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.1.0)(effect@4.2.0)
+        version: 0.1.0-beta.50(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.1.0)(effect@4.2.0)
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -470,7 +470,7 @@ importers:
         version: 26.6.11
       '@yielded/auth':
         specifier: 'catalog:'
-        version: 0.1.0-beta.49(effect@4.2.0)
+        version: 0.1.0-beta.50(effect@4.2.0)
       oxfmt:
         specifier: 'catalog:'
         version: 0.81.0
@@ -571,13 +571,13 @@ importers:
         version: 14.1.0
       '@yielded/auth':
         specifier: 'catalog:'
-        version: 0.1.0-beta.49(effect@4.2.0)
+        version: 0.1.0-beta.50(effect@4.2.0)
       '@yielded/auth-persistence':
         specifier: 'catalog:'
-        version: 0.1.0-beta.49(patch_hash=772dfd3480632772af310130743564676b4f72de13cfd95a86061926ea5cd035)(effect@4.2.0)
+        version: 0.1.0-beta.50(patch_hash=772dfd3480632772af310130743564676b4f72de13cfd95a86061926ea5cd035)(effect@4.2.0)
       '@yielded/auth-simplewebauthn':
         specifier: 'catalog:'
-        version: 0.1.0-beta.49(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.1.0)(effect@4.2.0)
+        version: 0.1.0-beta.50(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.1.0)(effect@4.2.0)
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -592,8 +592,8 @@ importers:
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
       '@levischuck/tiny-cbor':
-        specifier: 0.3.6
-        version: 0.3.6
+        specifier: 0.4.2
+        version: 0.4.2
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -822,7 +822,7 @@ importers:
         version: link:../../http-routing
       '@yielded/auth-persistence':
         specifier: 'catalog:'
-        version: 0.1.0-beta.49(patch_hash=772dfd3480632772af310130743564676b4f72de13cfd95a86061926ea5cd035)(effect@4.2.0)
+        version: 0.1.0-beta.50(patch_hash=772dfd3480632772af310130743564676b4f72de13cfd95a86061926ea5cd035)(effect@4.2.0)
       alchemy:
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@alchemy.run/frontend-frameworks@2.0.0-beta.88(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0(@opentelemetry/api@1.10.0)))(@types/node@26.6.11)(effect@4.2.0)(hono@4.13.23)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(@effect/platform-bun@4.2.0(effect@4.2.0))(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0(@opentelemetry/api@1.10.0)))(effect@4.2.0)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(ws@8.23.1)
@@ -847,7 +847,7 @@ importers:
         version: 26.6.11
       '@yielded/auth':
         specifier: 'catalog:'
-        version: 0.1.0-beta.49(effect@4.2.0)
+        version: 0.1.0-beta.50(effect@4.2.0)
       miniflare:
         specifier: 4.20260730.0
         version: 4.20260730.0
@@ -894,9 +894,9 @@ importers:
       '@effect/tsgo':
         specifier: 'catalog:'
         version: 0.76.0
-      '@mpsuesser/oxlint-plugin-effect':
+      '@enfect/oxlint':
         specifier: 'catalog:'
-        version: 0.6.0
+        version: 0.10.1
       '@oxlint/plugins':
         specifier: 'catalog:'
         version: 1.96.0
@@ -1477,6 +1477,9 @@ packages:
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
 
+  '@enfect/oxlint@0.10.1':
+    resolution: {integrity: sha512-UuhRFRoPQ/LRp4JxqAG85qN0H+DKMiA7ThS2nbE3mCkMPyUCznqhgDn8y8WvfKy5Kbst96tjfAVMZk63pqM1zg==}
+
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
     engines: {node: '>=18'}
@@ -2045,12 +2048,8 @@ packages:
   '@levischuck/tiny-cbor@0.2.13':
     resolution: {integrity: sha512-cGi6gJbe8/gC11KLNeBSUlq6jyuPTO4xQWka+8xn3m3JROdW062nu/x156z/7N4TnhMMBKSNOOpNw7++prLr5Q==}
 
-  '@levischuck/tiny-cbor@0.3.6':
-    resolution: {integrity: sha512-uh1K62xhRZbEbnXEPUJ1WHd7uJTAKg65EX/7S/DDX3u2lexCvSjqrOOR3rb+5TDhCyGVHflu/HEtFjuEQ6y+qw==}
-
-  '@mpsuesser/oxlint-plugin-effect@0.6.0':
-    resolution: {integrity: sha512-q0QNOQxvOU/FLBsJI5qpAmnX7g8xzhfgKDzesDliqD1YIj18DBxal2x3IZIcjMupZf5uVhv8hu9p1p4PKF1teA==}
-    deprecated: 'Renamed to @enfect/oxlint: https://github.com/mpsuesser/enfect'
+  '@levischuck/tiny-cbor@0.4.2':
+    resolution: {integrity: sha512-SDXcTvhpDIkNgiOoJDZmVsIIUcvLUzu0umNWMaNLippV3IZHPavwi5rnKViCy/sTbSZUGXBWHr0VXlO5BoSF2w==}
 
   '@napi-rs/wasm-runtime@1.2.7':
     resolution: {integrity: sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ==}
@@ -3311,13 +3310,13 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  '@yielded/auth-persistence@0.1.0-beta.49':
-    resolution: {integrity: sha512-DjQ+MB+d8hL21ax7b0jgHSxeR+gEeJg4Uf7kxJbUFXVwwsP/QL6nCkUSY5iynlX8hcBb5DTV+8RaJdhvAPz+1g==}
+  '@yielded/auth-persistence@0.1.0-beta.50':
+    resolution: {integrity: sha512-jUVkjlatogH1yol0SFG2MdkCnKxHjgi753LdOoIR6JvPCtqWT7Pjq+ItThLASstARVGTCMGF2jqqBVMi9v+7wA==}
     peerDependencies:
       effect: 4.2.0
 
-  '@yielded/auth-simplewebauthn@0.1.0-beta.49':
-    resolution: {integrity: sha512-WhcVO2Ly+zf+IqhNLA34Sb0zhirl+68BAaSV1F9qECybl6hHKKF28q29LoNZlfqE6E7GoFX2LpyA7oBjUkCJyQ==}
+  '@yielded/auth-simplewebauthn@0.1.0-beta.50':
+    resolution: {integrity: sha512-/4z1IqkodmgFAi4jhGypLDhAPVJXAt8B84EIAqLfXNReedXN8N0zq8thnCvAzYgD0J/m3xg7FQq4W2mTkFJ6IQ==}
     peerDependencies:
       '@simplewebauthn/browser': '>=14.0.0 <15'
       '@simplewebauthn/server': '>=14.0.1 <15'
@@ -3328,13 +3327,13 @@ packages:
       '@simplewebauthn/server':
         optional: true
 
-  '@yielded/auth@0.1.0-beta.49':
-    resolution: {integrity: sha512-ZfqcyvJO2I0PMIm0ZIU0c/dhRn9j80sUuDZc+Jg4L8rdIAuzHh52hYhXstTD2CFtlNRJyu1pEQxUQsWwfuL01g==}
+  '@yielded/auth@0.1.0-beta.50':
+    resolution: {integrity: sha512-koEWVJ1sy1SFmSyed5ffoOLu8U3SrANr8QJyszUW/ZbwWnnX1QS6IrUquORcBTREAY4sUAuzGyGQTvuz3ucRaA==}
     peerDependencies:
       effect: 4.2.0
 
-  '@yielded/oauth@0.1.0-beta.49':
-    resolution: {integrity: sha512-72QK+QroH2umLKLTeeW+eaErNWgCWoTfx3tjvvEeChWrTj4P5EqpdHw13KLbFM3/OnqJocRuYwX5XR1GxluMVg==}
+  '@yielded/oauth@0.1.0-beta.50':
+    resolution: {integrity: sha512-hWfDGul5ZXhCi8tmLXJpvs/o27UrLIiC/VShi37eOgS2qYQ7ir3JyqhMNAUcDGUHHmVQsAcMsqAPKXWPTjC/pw==}
     peerDependencies:
       effect: 4.2.0
 
@@ -4863,6 +4862,12 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
+  '@enfect/oxlint@0.10.1':
+    dependencies:
+      '@oxlint/plugins': 1.96.0
+      effect: 4.2.0
+      effect-oxlint: 0.4.0(effect@4.2.0)
+
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
@@ -5230,13 +5235,7 @@ snapshots:
 
   '@levischuck/tiny-cbor@0.2.13': {}
 
-  '@levischuck/tiny-cbor@0.3.6': {}
-
-  '@mpsuesser/oxlint-plugin-effect@0.6.0':
-    dependencies:
-      '@oxlint/plugins': 1.96.0
-      effect: 4.2.0
-      effect-oxlint: 0.4.0(effect@4.2.0)
+  '@levischuck/tiny-cbor@0.4.2': {}
 
   '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)':
     dependencies:
@@ -6061,26 +6060,26 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  '@yielded/auth-persistence@0.1.0-beta.49(patch_hash=772dfd3480632772af310130743564676b4f72de13cfd95a86061926ea5cd035)(effect@4.2.0)':
+  '@yielded/auth-persistence@0.1.0-beta.50(patch_hash=772dfd3480632772af310130743564676b4f72de13cfd95a86061926ea5cd035)(effect@4.2.0)':
     dependencies:
-      '@yielded/auth': 0.1.0-beta.49(effect@4.2.0)
+      '@yielded/auth': 0.1.0-beta.50(effect@4.2.0)
       effect: 4.2.0
 
-  '@yielded/auth-simplewebauthn@0.1.0-beta.49(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.1.0)(effect@4.2.0)':
+  '@yielded/auth-simplewebauthn@0.1.0-beta.50(@simplewebauthn/browser@14.0.0)(@simplewebauthn/server@14.1.0)(effect@4.2.0)':
     dependencies:
-      '@yielded/auth': 0.1.0-beta.49(effect@4.2.0)
+      '@yielded/auth': 0.1.0-beta.50(effect@4.2.0)
       effect: 4.2.0
       tldts: 7.4.19
     optionalDependencies:
       '@simplewebauthn/browser': 14.0.0
       '@simplewebauthn/server': 14.1.0
 
-  '@yielded/auth@0.1.0-beta.49(effect@4.2.0)':
+  '@yielded/auth@0.1.0-beta.50(effect@4.2.0)':
     dependencies:
-      '@yielded/oauth': 0.1.0-beta.49(effect@4.2.0)
+      '@yielded/oauth': 0.1.0-beta.50(effect@4.2.0)
       effect: 4.2.0
 
-  '@yielded/oauth@0.1.0-beta.49(effect@4.2.0)':
+  '@yielded/oauth@0.1.0-beta.50(effect@4.2.0)':
     dependencies:
       effect: 4.2.0
 
