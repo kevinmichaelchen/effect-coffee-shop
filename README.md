@@ -5,7 +5,7 @@
 </p>
 
 An event-sourced coffee shop on Effect, Alchemy, Cloudflare and Yielded: one domain model served
-over Effect RPC, REST and MCP, passkey sign-in, live order feeds, and a Foldkit UI with an on-device
+over Effect RPC, REST and MCP, passkey sign-in, live order feeds, and an Effect UI app with an on-device
 LFM3 assistant.
 
 ```bash
@@ -35,7 +35,7 @@ pnpm run check  # format, lint, typecheck, tests, build, Fallow
 | `packages/coffee/routes`         | Backend paths, defined once                 |
 | `packages/coffee/auth`           | Yielded Auth passkeys, OAuth, D1 migrations |
 | `packages/coffee/server`         | The Coffee Worker and the model's host      |
-| `packages/ui-kit`, `apps/ui`     | Foldkit view primitives and the browser app |
+| `packages/ui-kit`, `apps/ui`     | Effect UI primitives and the browser app    |
 | `apps/ui/src/features/assistant` | LFM3 and LFM3-Audio in a Web Worker         |
 | `infra/alchemy`                  | Alchemy stack: Workers, D1, Secrets Store   |
 

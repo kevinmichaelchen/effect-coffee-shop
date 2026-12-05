@@ -29,7 +29,7 @@ their session cookie says, never an actor header they send. Writes (`POST`) must
 scripts running with a signed-in browser session; agents and other programs use MCP, which
 authenticates with OAuth.
 
-The Foldkit UI keeps using the same Apis over Effect RPC at `/api/customer` and `/api/staff`. Every
+The Effect UI app keeps using the same Apis over Effect RPC at `/api/customer` and `/api/staff`. Every
 transport runs the Apis' own `Session` middleware and checks, so they authorize alike. See
 [`coffee-domain`](../../domain).
 
