@@ -15,19 +15,17 @@ import * as References from "effect/References";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import * as AsyncData from "foldkit/asyncData";
-import { Http } from "foldkit";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, test } from "vitest";
 import type { Actor } from "@effect-coffee-shop/coffee-domain/Actor";
 import { CustomerId } from "@effect-coffee-shop/coffee-domain/Customer/Customer.id";
 import type { OrderTicket } from "#features/coffee-shop/lib/coffee-schemas.ts";
 import type { Feed } from "#app/feed.ts";
-import { init } from "#app/main.ts";
-import { managedResources } from "#app/resources.ts";
-import { OrdersData, ViewerData, ordersOf } from "#app/model.ts";
-import { subscriptions } from "#app/subscription.ts";
+import { Message } from "#app/message.ts";
+import { initialModel, type Model, ordersOf } from "#app/model.ts";
+import { AppRoute } from "#app/route.ts";
+import { liveOrders } from "#app/live-orders.ts";
 import { update } from "#app/update.ts";
-import { Message } from "../message.ts";
 
 /** Runs a test on the test clock: every retry wait is virtual, so it never waits. */
 const run = async <E>(program: Effect.Effect<void, E>) => {
@@ -53,16 +51,6 @@ const modelWorld = CoffeeShop.layer(CoffeeShopHandlers).pipe(
   Layer.provide(QuietLogs),
 );
 
-/**
- * The handles the runtime holds while a resource is idle. Every Foldkit
- * Subscription carries the app's services, but the orders watch reads none of
- * them; the keys are the runtime's own resource tags, which are typed `any`.
- */
-const idleResourceHandles = Layer.mergeAll(
-  Layer.succeed(managedResources.assistantWorker.resource._tag, Ref.makeUnsafe(Option.none())),
-  Layer.succeed(managedResources.microphone.resource._tag, Ref.makeUnsafe(Option.none())),
-);
-
 type WatchOrders = Effect.Success<typeof CustomerApi.client>["CustomerOrders"]["watch"];
 
 /** Serves a scripted watch in place of the in-process client's, for drops a live feed cannot cause. */
@@ -82,21 +70,17 @@ const scriptedCustomer = (watch: WatchOrders) =>
  */
 const world = (actor: Actor, watch?: WatchOrders) =>
   Layer.merge(
-    Layer.merge(
-      watch === undefined
-        ? CustomerApi.layerClientInProcess
-        : scriptedCustomer(watch).pipe(Layer.provide(CustomerApi.layerClientInProcess)),
-      StaffApi.layerClientInProcess,
-    ),
-    Layer.merge(Http.layer, idleResourceHandles),
+    watch === undefined
+      ? CustomerApi.layerClientInProcess
+      : scriptedCustomer(watch).pipe(Layer.provide(CustomerApi.layerClientInProcess)),
+    StaffApi.layerClientInProcess,
   ).pipe(Layer.provide(Layer.merge(sessionAs(actor), modelWorld)));
 
 const samsFeed: Feed = { _tag: "CustomerOrders", customerId: sam.userId };
 const samsConnection = { userId: sam.userId, feed: samsFeed };
 
-/** The live order watch, as the app's Foldkit Subscription builds it for one connection. */
-const orders = (connection: typeof samsConnection) =>
-  subscriptions.orders.dependenciesToStream({ connection: Option.some(connection) });
+/** The live order watch, as the app's `orders` Subscription runs it for one connection. */
+const orders = liveOrders;
 
 const orderAt = "2026-10-27T12:00:00.000Z";
 
@@ -172,26 +156,20 @@ const record = <R>(stream: Stream.Stream<Message, never, R>) =>
 /** Let queued in-memory work run, and its messages land. */
 const settle = Effect.yieldNow;
 
-/** The page load's command-id session, so a test knows the ids the app will send. */
-const flags = { theme: "light", commandIds: { session: "test", sent: 0 } } as const;
-
-const url = (pathname: string) => ({
-  protocol: "https:",
-  host: "coffee.test",
-  port: Option.none(),
-  pathname,
-  search: Option.none(),
-  hash: Option.none(),
-});
-
 /** The app's Model on the shop page, signed in as `actor`, with `orders` already loaded. */
-const signedIn = (actor: Actor, orders: ReadonlyArray<OrderTicket>) => ({
-  ...init(flags, url("/shop")).model,
-  viewer: ViewerData.Success({
-    data: { kind: "customer", displayName: actor.displayName, userId: actor.userId },
+const signedIn = (actor: Actor, orders: ReadonlyArray<OrderTicket>): Model => ({
+  ...initialModel({ route: Option.getOrThrow(AppRoute.parse("/shop")), theme: "light" }),
+  viewer: AsyncResult.success({
+    kind: "customer",
+    displayName: actor.displayName,
+    userId: actor.userId,
   }),
-  orders: OrdersData.Success({ data: orders }),
+  orders: AsyncResult.success(orders),
 });
+
+/** A failed read that still shows its last success. */
+const isStale = (result: Model["orders"]): boolean =>
+  AsyncResult.isFailure(result) && Option.isSome(result.previousSuccess);
 
 /** The item at `index`, or a failure the test cannot continue past. */
 const nth = <A>(items: ReadonlyArray<A>, index: number): A =>
@@ -239,16 +217,11 @@ test("a dropped feed reconnects with a capped, doubling pause", async () => {
           return yield* lastAt;
         });
 
-      const times: Array<number> = [];
-      for (const pause of [
-        "250 millis",
-        "500 millis",
-        "1 second",
-        "2 seconds",
-        "4 seconds",
-      ] as const) {
-        times.push(yield* timesAfter(pause));
-      }
+      const times = yield* Effect.forEach(
+        ["250 millis", "500 millis", "1 second", "2 seconds", "4 seconds"] as const,
+        timesAfter,
+        { concurrency: 1 },
+      );
       // 250 ms, then doubling; the wait is capped at 5 s, not 8 s.
       expect(times).toEqual([250, 750, 1750, 3750, 7750]);
       yield* TestClock.adjust("4999 millis");
@@ -340,17 +313,17 @@ test("a dropped feed keeps the last snapshot as Stale until the next one arrives
       const [loaded, dropped, refreshed] = [nth(messages, 0), nth(messages, 1), nth(messages, 2)];
       const loadedPage = update(signedIn(sam, []), loaded);
       expect(ticketIds(loaded)).toEqual([firstOrder.id]);
-      expect(AsyncData.isSuccess(loadedPage.model.orders)).toBe(true);
+      expect(AsyncResult.isSuccess(loadedPage.model.orders)).toBe(true);
 
       // The drop leaves the snapshot on screen, marked Stale rather than empty.
       const stalePage = update(loadedPage.model, dropped);
-      expect(AsyncData.isStale(stalePage.model.orders)).toBe(true);
+      expect(isStale(stalePage.model.orders)).toBe(true);
       expect(ordersOf(stalePage.model).map((order) => order.id)).toEqual([firstOrder.id]);
-      expect(Option.isSome(AsyncData.getError(stalePage.model.orders))).toBe(true);
+      expect(Option.isSome(AsyncResult.error(stalePage.model.orders))).toBe(true);
 
       // The reconnected snapshot replaces it.
       const refreshedPage = update(stalePage.model, refreshed);
-      expect(AsyncData.isSuccess(refreshedPage.model.orders)).toBe(true);
+      expect(AsyncResult.isSuccess(refreshedPage.model.orders)).toBe(true);
       expect(ordersOf(refreshedPage.model).map((order) => order.id)).toEqual([
         firstOrder.id,
         secondOrder.id,

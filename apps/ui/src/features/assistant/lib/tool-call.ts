@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect";
 
 /** One call in LFM3's XML tool-call format, with arguments still untyped. */
-export interface RawToolCall {
+interface RawToolCall {
   readonly name: string;
   readonly arguments: Readonly<Record<string, unknown>>;
 }

@@ -1,6 +1,7 @@
-import type { Html, HtmlBuilder } from "foldkit/html";
+import type { Html } from "effect/ui/html";
+import type { View } from "effect/ui";
 import { cn } from "#ui/lib/utils.ts";
-import { text } from "#ui/components/text.ts";
+import { Text } from "#ui/components/text.ts";
 
 const labelClass = "font-head text-sm uppercase tracking-[0.08em]";
 const controlClass =
@@ -17,36 +18,23 @@ export interface FieldBase {
   readonly helperText?: string | undefined;
 }
 
+const helpId = (field: FieldBase): string | undefined =>
+  field.helperText === undefined ? undefined : `${field.id}-help`;
+
 /** Label above, control in the middle, helper text below: the layout every field shares. */
-function fieldShell<Message>(field: FieldBase, control: Html, h: HtmlBuilder<Message>) {
-  return h.div(
-    [h.Class("grid gap-2")],
-    [h.label([h.For(field.id), h.Class(labelClass)], [field.label]), control, ...helper(field, h)],
-  );
-}
+const FieldShell = <M, C extends View.Children<M>>(h: Html.H<M>, field: FieldBase, control: C) =>
+  h.div
+    .class("grid gap-2")
+    .children(
+      h.label.attr("for", field.id).class(labelClass).children(field.label),
+      control,
+      field.helperText !== undefined &&
+        Text(h, "text-sm text-muted-foreground").id(`${field.id}-help`).children(field.helperText),
+    );
 
-function helper<Message>(field: FieldBase, h: HtmlBuilder<Message>) {
-  return field.helperText === undefined
-    ? []
-    : [
-        text(
-          {
-            attributes: [h.Id(`${field.id}-help`)],
-            className: "text-sm text-muted-foreground",
-          },
-          [field.helperText],
-          h,
-        ),
-      ];
-}
-
-function describedBy<Message>(field: FieldBase, h: HtmlBuilder<Message>) {
-  return field.helperText === undefined ? [] : [h.AriaDescribedBy(`${field.id}-help`)];
-}
-
-export interface TextFieldProps<Message> extends FieldBase {
+export interface TextFieldProps<M> extends FieldBase {
   readonly value: string;
-  readonly onInput: (value: string) => Message;
+  readonly onInput: (value: string) => M;
   readonly type?: "text" | "number";
   readonly placeholder?: string;
   readonly min?: number;
@@ -55,82 +43,66 @@ export interface TextFieldProps<Message> extends FieldBase {
   readonly autocomplete?: string;
 }
 
-function optionalAttributes<Message>(props: TextFieldProps<Message>, h: HtmlBuilder<Message>) {
-  return [
-    ...(props.placeholder === undefined ? [] : [h.Placeholder(props.placeholder)]),
-    ...(props.min === undefined ? [] : [h.Min(String(props.min))]),
-    ...(props.max === undefined ? [] : [h.Max(String(props.max))]),
-    ...(props.autocomplete === undefined ? [] : [h.Autocomplete(props.autocomplete)]),
-  ];
-}
+export const TextField = <M>(h: Html.H<M>, props: TextFieldProps<M>) =>
+  FieldShell(h, props, [
+    h.input
+      .id(props.id)
+      .attrs({
+        type: props.type ?? "text",
+        placeholder: props.placeholder,
+        min: props.min === undefined ? undefined : String(props.min),
+        max: props.max === undefined ? undefined : String(props.max),
+        autocomplete: props.autocomplete,
+        "aria-describedby": helpId(props),
+      })
+      .value(props.value)
+      .disabled(props.disabled ?? false)
+      .on("input", ({ value }) => props.onInput(value))
+      .class(controlClass),
+  ]);
 
-export function textField<Message>(props: TextFieldProps<Message>, h: HtmlBuilder<Message>) {
-  return fieldShell(
-    props,
-    h.input([
-      h.Id(props.id),
-      h.Type(props.type ?? "text"),
-      h.Value(props.value),
-      h.Disabled(props.disabled ?? false),
-      h.OnInput(props.onInput),
-      ...optionalAttributes(props, h),
-      ...describedBy(props, h),
-      h.Class(controlClass),
-    ]),
-    h,
-  );
-}
-
-export interface TextAreaFieldProps<Message> extends FieldBase {
+export interface TextAreaFieldProps<M> extends FieldBase {
   readonly value: string;
   readonly placeholder: string;
-  readonly onInput: (value: string) => Message;
+  readonly onInput: (value: string) => M;
 }
 
-export function textAreaField<Message>(
-  props: TextAreaFieldProps<Message>,
-  h: HtmlBuilder<Message>,
-) {
-  return fieldShell(
-    props,
-    h.textarea([
-      h.Id(props.id),
-      h.Rows(4),
-      h.Value(props.value),
-      h.Placeholder(props.placeholder),
-      h.OnInput(props.onInput),
-      ...describedBy(props, h),
-      h.Class(
+export const TextAreaField = <M>(h: Html.H<M>, props: TextAreaFieldProps<M>) =>
+  FieldShell(h, props, [
+    h.textarea
+      .id(props.id)
+      .attrs({ rows: "4", placeholder: props.placeholder, "aria-describedby": helpId(props) })
+      .value(props.value)
+      .on("input", ({ value }) => props.onInput(value))
+      .class(
         cn(
           "w-full resize-y overflow-y-auto rounded border-2 border-border px-4 py-2 shadow-md transition focus:outline-hidden focus:shadow-xs placeholder:text-muted-foreground",
         ),
       ),
-    ]),
-    h,
-  );
-}
+  ]);
 
-export interface SelectFieldProps<Message> extends FieldBase {
+export interface SelectFieldProps<M> extends FieldBase {
   readonly value: string;
   readonly options: readonly SelectOption[];
-  readonly onChange: (value: string) => Message;
+  readonly onChange: (value: string) => M;
 }
 
 /** A native select: keyboard, typeahead, and screen-reader support come from the browser. */
-export function selectField<Message>(props: SelectFieldProps<Message>, h: HtmlBuilder<Message>) {
-  return fieldShell(
-    props,
-    h.select(
-      [
-        h.Id(props.id),
-        h.OnChange(props.onChange),
-        ...describedBy(props, h),
-        h.Class(cn(controlClass, "bg-background")),
-      ],
-      props.options.map((option) =>
-        h.option([h.Value(option.value), h.Selected(option.value === props.value)], [option.label]),
+export const SelectField = <M>(h: Html.H<M>, props: SelectFieldProps<M>) =>
+  FieldShell(h, props, [
+    h.select
+      .id(props.id)
+      .attr("aria-describedby", helpId(props))
+      .value(props.value)
+      .on("change", ({ value }) => props.onChange(value))
+      .class(cn(controlClass, "bg-background"))
+      .children(
+        props.options.map((option) =>
+          h.option
+            .key(option.value)
+            .attr("value", option.value)
+            .selected(option.value === props.value)
+            .children(option.label),
+        ),
       ),
-    ),
-    h,
-  );
-}
+  ]);

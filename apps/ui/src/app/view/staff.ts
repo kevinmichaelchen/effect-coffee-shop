@@ -1,9 +1,9 @@
 import { Option } from "effect";
-import { alert } from "@effect-coffee-shop/ui-kit/components/alert";
-import { button } from "@effect-coffee-shop/ui-kit/components/button";
-import { card, cardContent, cardTitleHeader } from "@effect-coffee-shop/ui-kit/components/card";
-import { table, tableCell, tableHead, tableRow } from "@effect-coffee-shop/ui-kit/components/table";
-import { text } from "@effect-coffee-shop/ui-kit/components/text";
+import { Alert } from "@effect-coffee-shop/ui-kit/components/alert";
+import { Button } from "@effect-coffee-shop/ui-kit/components/button";
+import { Card, CardContent, CardTitleHeader } from "@effect-coffee-shop/ui-kit/components/card";
+import { Table, TableCell, TableHead, TableRow } from "@effect-coffee-shop/ui-kit/components/table";
+import { H4, Text } from "@effect-coffee-shop/ui-kit/components/text";
 import {
   formatOrderTime,
   formatPrice,
@@ -12,11 +12,10 @@ import {
 } from "#features/coffee-shop/lib/coffee.ts";
 import { formatOrderItems, getOrderTitle } from "#features/coffee-shop/lib/order-display.ts";
 import type { OrderTicket } from "#features/coffee-shop/lib/coffee.ts";
-import { Message } from "../../message.ts";
+import { Message } from "#app/message.ts";
 import { ordersOf, type Model } from "#app/model.ts";
-import type { Builder } from "#app/view/builder.ts";
-import { detailsDrawer } from "#app/view/staffDetails.ts";
-import { statusBadge } from "#app/view/shared.ts";
+import { DetailsDrawer } from "#app/view/staffDetails.ts";
+import { StatusBadge, type H } from "#app/view/shared.ts";
 
 const recentLimit = 6;
 
@@ -30,144 +29,91 @@ export const staffSnapshot = (model: Model) => {
   };
 };
 
-function rowActions(order: OrderTicket, pendingOrderId: Option.Option<string>, h: Builder) {
-  const isPending = Option.contains(pendingOrderId, order.id);
-  return h.div(
-    [h.Class("flex flex-wrap gap-2")],
+const RowActions = (h: H, order: OrderTicket, pendingOrderId: Option.Option<string>) =>
+  h.div.class("flex flex-wrap gap-2").children(
     getOrderActions(order.status).map((option) =>
-      button(
-        {
-          attributes: [
-            h.OnClick(Message.ClickedOrderAction({ orderId: order.id, action: option.action })),
-          ],
-          disabled: isPending,
-          size: "sm",
-          variant: option.action === "cancel" ? "ghost" : "outline",
-        },
-        [option.label],
-        h,
-      ),
+      Button(h, {
+        disabled: Option.contains(pendingOrderId, order.id),
+        size: "sm",
+        variant: option.action === "cancel" ? "ghost" : "outline",
+      })
+        .key(option.action)
+        .on("click", Message.ClickedOrderAction({ orderId: order.id, action: option.action }))
+        .children(option.label),
     ),
   );
-}
 
-function queueTable(model: Model, orders: readonly OrderTicket[], h: Builder) {
-  return table(
-    ["Ticket", "Drink", "Customer", "Status", "Opened", "Actions"].map((label) =>
-      tableHead(label, h),
+const QueueTable = (h: H, model: Model, orders: readonly OrderTicket[]) =>
+  Table(h, {
+    head: ["Ticket", "Drink", "Customer", "Status", "Opened", "Actions"].map((label) =>
+      TableHead(h, label),
     ),
-    orders.map((order) =>
-      tableRow(
-        order.id,
-        [
-          tableCell({ className: "font-medium" }, [order.id], h),
-          tableCell({ attributes: [h.Title(formatOrderItems(order))] }, [getOrderTitle(order)], h),
-          tableCell({}, [order.customerName], h),
-          tableCell({}, [statusBadge(order.status, h)], h),
-          tableCell({}, [formatOrderTime(order.createdAt)], h),
-          tableCell(
-            { className: "space-y-2" },
-            [
-              rowActions(order, model.pendingOrderId, h),
-              button(
-                {
-                  attributes: [h.OnClick(Message.ClickedInspectOrder({ orderId: order.id }))],
-                  size: "sm",
-                  variant: "ghost",
-                },
-                ["Details"],
-                h,
-              ),
-            ],
-            h,
-          ),
-        ],
-        h,
+    rows: orders.map((order) =>
+      TableRow(h, order.id).children(
+        TableCell(h, "font-medium").children(order.id),
+        TableCell(h).attr("title", formatOrderItems(order)).children(getOrderTitle(order)),
+        TableCell(h).children(order.customerName),
+        TableCell(h).children(StatusBadge(h, order.status)),
+        TableCell(h).children(formatOrderTime(order.createdAt)),
+        TableCell(h, "space-y-2").children(
+          RowActions(h, order, model.pendingOrderId),
+          Button(h, { size: "sm", variant: "ghost" })
+            .on("click", Message.ClickedInspectOrder({ orderId: order.id }))
+            .children("Details"),
+        ),
       ),
     ),
-    h,
-  );
-}
+  });
 
-function queueBoard(model: Model, orders: readonly OrderTicket[], h: Builder) {
-  return card(
-    { className: "w-full" },
-    [
-      cardTitleHeader("Barista queue", "Move active tickets through the line.", h),
-      cardContent(
-        {},
-        [
-          orders.length === 0
-            ? alert(
-                { status: "info", surface: "card", title: "No active tickets" },
-                ["Fresh orders will appear here as soon as they are placed."],
-                h,
-              )
-            : queueTable(model, orders, h),
-        ],
-        h,
-      ),
-    ],
-    h,
+const QueueBoard = (h: H, model: Model, orders: readonly OrderTicket[]) =>
+  Card(h, { className: "w-full" }).children(
+    CardTitleHeader(h, "Barista queue", "Move active tickets through the line."),
+    CardContent(h).children(
+      orders.length === 0
+        ? Alert(h, { status: "info", surface: "card", title: "No active tickets" }).children(
+            "Fresh orders will appear here as soon as they are placed.",
+          )
+        : QueueTable(h, model, orders),
+    ),
   );
-}
 
-function recentActivity(orders: readonly OrderTicket[], h: Builder) {
-  return orders.length === 0
-    ? h.empty
-    : card(
-        { className: "w-full" },
-        [
-          cardTitleHeader("Recent activity", undefined, h),
-          cardContent(
-            { className: "grid gap-3" },
-            orders.map((order) =>
-              h.keyed("button")(
-                order.id,
-                [
-                  h.Type("button"),
-                  h.OnClick(Message.ClickedInspectOrder({ orderId: order.id })),
-                  h.Class(
-                    "grid gap-2 rounded-md border border-border bg-background p-3 text-left transition hover:bg-muted/50",
-                  ),
-                ],
-                [
-                  h.div(
-                    [h.Class("flex flex-wrap items-center justify-between gap-3")],
-                    [text({ as: "h4" }, [order.customerName], h), statusBadge(order.status, h)],
-                  ),
-                  text(
-                    { className: "text-sm text-muted-foreground" },
-                    [
-                      `${formatOrderItems(order)} · ${formatPrice(order.totalPriceCents)} · ${formatOrderTime(order.createdAt)}`,
-                    ],
-                    h,
-                  ),
-                ],
-              ),
+const RecentActivity = (h: H, orders: readonly OrderTicket[]) =>
+  orders.length > 0 &&
+  Card(h, { className: "w-full" }).children(
+    CardTitleHeader(h, "Recent activity"),
+    CardContent(h, "grid gap-3").children(
+      orders.map((order) =>
+        h.button
+          .key(order.id)
+          .attr("type", "button")
+          .class(
+            "grid gap-2 rounded-md border border-border bg-background p-3 text-left transition hover:bg-muted/50",
+          )
+          .on("click", Message.ClickedInspectOrder({ orderId: order.id }))
+          .children(
+            h.div
+              .class("flex flex-wrap items-center justify-between gap-3")
+              .children(H4(h).children(order.customerName), StatusBadge(h, order.status)),
+            Text(h, "text-sm text-muted-foreground").children(
+              `${formatOrderItems(order)} · ${formatPrice(order.totalPriceCents)} · ${formatOrderTime(order.createdAt)}`,
             ),
-            h,
           ),
-        ],
-        h,
-      );
-}
-
-export function staffQueue(model: Model, h: Builder) {
-  const { active, history } = staffSnapshot(model);
-  return h.section(
-    [h.Class("grid gap-5")],
-    [
-      queueBoard(model, active, h),
-      recentActivity(history.slice(0, recentLimit), h),
-      detailsDrawer(model, h),
-    ],
+      ),
+    ),
   );
-}
 
-export const staffAccessWarning = (h: Builder) =>
-  alert(
-    { status: "warning", title: "Staff access required" },
-    ["This account can place orders, but it is not on the staff allowlist for queue actions."],
-    h,
+export const StaffQueue = (h: H, model: Model) => {
+  const { active, history } = staffSnapshot(model);
+  return h.section
+    .class("grid gap-5")
+    .children(
+      QueueBoard(h, model, active),
+      RecentActivity(h, history.slice(0, recentLimit)),
+      DetailsDrawer(h, model),
+    );
+};
+
+export const StaffAccessWarning = (h: H) =>
+  Alert(h, { status: "warning", title: "Staff access required" }).children(
+    "This account can place orders, but it is not on the staff allowlist for queue actions.",
   );

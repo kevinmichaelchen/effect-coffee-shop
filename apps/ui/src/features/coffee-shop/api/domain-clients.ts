@@ -25,13 +25,13 @@ function protocolFor(path: string) {
 
 const transport = Layer.mergeAll(FetchHttpClient.layer, Socket.layerWebSocketConstructorGlobal);
 
-/** The customer Api's client, built once for the app's life by Foldkit's `resources`. */
+/** The customer Api's client, built once for the app's life by the app component's Layer. */
 export const CustomerConnection = CustomerApi.layerClient.pipe(
   Layer.provide(protocolFor("/customer")),
   Layer.provide(transport),
 );
 
-/** The staff Api's client, built once for the app's life by Foldkit's `resources`. */
+/** The staff Api's client, built once for the app's life by the app component's Layer. */
 export const StaffConnection = StaffApi.layerClient.pipe(
   Layer.provide(protocolFor("/staff")),
   Layer.provide(transport),

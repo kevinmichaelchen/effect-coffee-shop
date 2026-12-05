@@ -6,7 +6,7 @@ import { usualDraft } from "#features/coffee-shop/lib/usual.ts";
 import { AskAssistant, DetectWebGpu, LoadLocalModel, TranscribeRecording } from "#app/command.ts";
 import { composerFor, patchDraft } from "#app/draft.ts";
 import { type Model, menuOf, ordersOf } from "#app/model.ts";
-import type { UpdateReturn as Return } from "#app/resources.ts";
+import type { Return } from "#app/update.ts";
 
 const withAssistant = (model: Model, change: Partial<AssistantState>): Model => ({
   ...model,
@@ -26,9 +26,9 @@ const loading = LocalModelStatus.cases.Loading.make({ loaded: 0, total: 0 });
 export const enableAssistant = (model: Model): Return =>
   model.assistant.text._tag === "Loading" || isReady(model.assistant.text)
     ? { model }
-    : { model: withAssistant(model, { error: Option.none() }), commands: [DetectWebGpu()] };
+    : { model: withAssistant(model, { error: Option.none() }), commands: [DetectWebGpu.make()] };
 
-/** Switching the text model to Loading starts the worker; its acquisition then loads the model. */
+/** Switching the text model to Loading starts the worker; once it is up, the model loads. */
 export const receiveWebGpu = (model: Model, isSupported: boolean): Return => ({
   model: setStatus(
     model,
@@ -41,20 +41,20 @@ export const receiveWebGpu = (model: Model, isSupported: boolean): Return => ({
   ),
 });
 
-export const receiveWorkerAcquired = (model: Model): Return => ({
-  model: withAssistant(model, { workerAcquired: true }),
-  commands: [LoadLocalModel({ model: "text" })],
-});
-
-export const receiveWorkerReleased = (model: Model): Return => ({
-  model: withAssistant(model, { workerAcquired: false }),
+/** The worker is up, so the text model can load. */
+export const receiveWorkerStarted = (model: Model): Return => ({
+  model,
+  commands: [LoadLocalModel.make({ model: "text" })],
 });
 
 export const enableVoice = (model: Model): Return =>
   isReady(model.assistant.text) &&
   model.assistant.voice._tag !== "Loading" &&
   !isReady(model.assistant.voice)
-    ? { model: setStatus(model, "voice", loading), commands: [LoadLocalModel({ model: "voice" })] }
+    ? {
+        model: setStatus(model, "voice", loading),
+        commands: [LoadLocalModel.make({ model: "voice" })],
+      }
     : { model };
 
 export const receiveProgress = (
@@ -113,7 +113,7 @@ export const submitPrompt = (model: Model): Return => {
       error: Option.none(),
       turn: Option.none(),
     }),
-    commands: [AskAssistant({ requestId, request: requestFor(model) })],
+    commands: [AskAssistant.make({ requestId, request: requestFor(model) })],
   };
 };
 
@@ -220,7 +220,7 @@ const transcribe = (model: Model): Return => {
       pendingRecording: Option.some(recordingId),
       requestCount: recordingId,
     }),
-    commands: [TranscribeRecording({ recordingId })],
+    commands: [TranscribeRecording.make({ recordingId })],
   };
 };
 

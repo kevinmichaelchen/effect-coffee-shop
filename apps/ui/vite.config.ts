@@ -1,10 +1,8 @@
-import { foldkit } from "@foldkit/vite-plugin";
 import { defaultClientConditions, defineConfig, mergeConfig } from "vite";
 import { sharedViteConfig } from "./vite.shared.ts";
 
 export default defineConfig(
   mergeConfig(sharedViteConfig, {
-    plugins: [foldkit()],
     // ONNX Runtime's extern-wasm entry leaves its 27 MB wasm out of the build
     // (Cloudflare caps assets at 25 MiB); the worker loads it from a CDN instead.
     resolve: { conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions] },

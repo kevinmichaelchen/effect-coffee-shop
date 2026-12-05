@@ -1,7 +1,6 @@
-import { cva, type VariantProps } from "class-variance-authority";
-import type { HtmlBuilder } from "foldkit/html";
+import { cva } from "class-variance-authority";
+import type { Html } from "effect/ui/html";
 import { cn } from "#ui/lib/utils.ts";
-import type { Attributes, Child } from "#ui/components/types.ts";
 
 const textVariants = cva("font-head", {
   variants: {
@@ -17,24 +16,15 @@ const textVariants = cva("font-head", {
   defaultVariants: { as: "p" },
 });
 
-export type TextTag = NonNullable<VariantProps<typeof textVariants>["as"]>;
+const textClass = (as: "p" | "h1" | "h2" | "h3" | "h4" | "h5", className: string | undefined) =>
+  cn(textVariants({ as }), className);
 
-export interface TextProps<Message> {
-  readonly as?: TextTag;
-  readonly className?: string;
-  readonly attributes?: Attributes<Message>;
-}
+/** Body copy; chain children on the result. */
+export const Text = <M>(h: Html.H<M>, className?: string) => h.p.class(textClass("p", className));
 
-/** Typography primitive: pick the element with `as`, style comes from the kit. */
-export function text<Message>(
-  props: TextProps<Message>,
-  children: readonly Child[],
-  h: HtmlBuilder<Message>,
-) {
-  const tag = props.as ?? "p";
-  const attributes = [
-    ...(props.attributes ?? []),
-    h.Class(cn(textVariants({ as: tag }), props.className)),
-  ];
-  return h[tag](attributes, children);
-}
+/** Headings, one per level, styled by the kit. */
+export const H1 = <M>(h: Html.H<M>, className?: string) => h.h1.class(textClass("h1", className));
+export const H2 = <M>(h: Html.H<M>, className?: string) => h.h2.class(textClass("h2", className));
+export const H3 = <M>(h: Html.H<M>, className?: string) => h.h3.class(textClass("h3", className));
+export const H4 = <M>(h: Html.H<M>, className?: string) => h.h4.class(textClass("h4", className));
+export const H5 = <M>(h: Html.H<M>, className?: string) => h.h5.class(textClass("h5", className));

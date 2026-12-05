@@ -15,7 +15,6 @@ There is no CI.
 | `effect/`                         | [mpsuesser/oxlint-plugin-effect](https://github.com/mpsuesser/oxlint-plugin-effect) (Marc Suesser) | npm; its bundled anti-slop snapshot is turned off in favour of `anti-slop/`                  |
 | `anti-slop/`, `anti-slop-effect/` | [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) (Dillon Mulroy)                        | byte-identical copy of event-finder's `tools/oxlint/anti-slop/`, shared across Kevin's repos |
 | `anti-slop-kyle/`                 | [k-mistele/anti-slop](https://github.com/k-mistele/anti-slop) (Kyle Mistele's fork of Dillon's)    | verbatim copy in `packages/tooling/vendor/anti-slop/`                                        |
-| `foldkit/`                        | [foldkit/foldkit](https://github.com/foldkit/foldkit) (Devin Jameson), `ui` only                   | npm `@foldkit/oxlint-plugin`                                                                 |
 | (none yet)                        | [typeonce-dev/ai-automation](https://github.com/typeonce-dev/ai-automation) (Sandro Maglione)      | reviewed only; several house and `effect/` rules share his ideas                             |
 | `house/`                          | us                                                                                                 | `packages/tooling/oxlint-plugin-house.ts`                                                    |
 

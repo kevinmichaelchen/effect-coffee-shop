@@ -35,7 +35,11 @@
           "effect/observability/OtlpExporter",
           "effect/observability/OtlpSerialization",
           "effect/observability/OtlpTracer",
+          // Async reads in the Model: loading, loaded, or failed with the last success kept.
+          "effect/reactivity/AsyncResult",
           "effect/socket",
+          // Effect UI ships as unstable inside `effect`; the whole app is built on it.
+          "effect/ui",
           // Passkey flow ids come from the browser CSPRNG through SecureRandom.
           "effect/crypto/SecureRandom"
         ]

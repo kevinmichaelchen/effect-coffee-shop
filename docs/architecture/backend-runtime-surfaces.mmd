@@ -1,6 +1,6 @@
 flowchart TB
   Clients["Clients<br/>browser, MCP agents, tests"]
-  Website["Website Worker (apps/ui)<br/>Foldkit assets; forwards /api, /mcp,<br/>/oauth/, /.well-known/"]
+  Website["Website Worker (apps/ui)<br/>Effect UI assets; forwards /api, /mcp,<br/>/oauth/, /.well-known/"]
   Coffee["Coffee Worker (coffee-server)<br/>one generation per AUTH_SECRET<br/>one wide event per request"]
   subgraph Surfaces["Surfaces"]
     direction LR

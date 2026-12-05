@@ -1,7 +1,6 @@
 import { BrowserWorker } from "@effect/platform-browser";
-import { Effect, Layer, Option, PubSub, Ref, Schema, Stream } from "effect";
+import { Context, Effect, Layer, Option, PubSub, Ref, Schema, Stream } from "effect";
 import { WorkerPlatform } from "effect/workers/Worker";
-import { ManagedResource } from "foldkit";
 import type { ChatMessage } from "#features/assistant/lib/prompt.ts";
 import { type LocalModel, WorkerEvent, WorkerRequest } from "#features/assistant/lib/protocol.ts";
 import type { ToolDefinition } from "#features/assistant/lib/tools.ts";
@@ -24,14 +23,22 @@ interface AssistantWorkerHandle {
   readonly nextId: Effect.Effect<string>;
 }
 
-/** Lives while the assistant is switched on; the Model decides when. */
-export const AssistantWorker = ManagedResource.tag<AssistantWorkerHandle>()("AssistantWorker");
+/**
+ * Holds the running worker while the assistant is switched on. The app's
+ * `assistantWorker` Subscription fills it and empties it; the Model decides when.
+ */
+export class AssistantWorker extends Context.Service<
+  AssistantWorker,
+  Ref.Ref<Option.Option<AssistantWorkerHandle>>
+>()("@effect-coffee-shop/web/features/assistant/api/assistant-worker/AssistantWorker") {
+  static readonly layer = Layer.effect(AssistantWorker, Ref.make(Option.none()));
+}
 
 const encodeRequest = Schema.encodeSync(WorkerRequest);
 const decodeEvent = Schema.decodeUnknownOption(WorkerEvent);
 
-/** Starts the worker for the resource's lifetime; it is terminated when the scope closes. */
-export const acquireAssistantWorker = Effect.gen(function* () {
+/** Starts the worker for the scope's lifetime; it is terminated when the scope closes. */
+const acquireAssistantWorker = Effect.gen(function* () {
   const events = yield* PubSub.unbounded<WorkerEvent>();
   const crashed = yield* Ref.make(Option.none<string>());
   const requestCount = yield* Ref.make(0);
@@ -83,13 +90,21 @@ export const acquireAssistantWorker = Effect.gen(function* () {
 
 /** Sends a request and waits for the first event `pick` recognizes as its answer. */
 const ask = <A>(
+  slot: AssistantWorker["Service"],
   request: (id: string) => WorkerRequest,
   pick: (event: WorkerEvent, id: string) => Option.Option<Effect.Effect<A, AssistantError>>,
   transfer: readonly Transferable[] = [],
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const worker = yield* AssistantWorker.get;
+      const worker = yield* Ref.get(slot).pipe(
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.fail(new AssistantError({ message: "Turn on local AI first." })),
+            onSome: Effect.succeed,
+          }),
+        ),
+      );
       const id = yield* worker.nextId;
       // Subscribe before sending so a fast answer cannot slip past.
       const subscription = yield* PubSub.subscribe(worker.events);
@@ -105,14 +120,11 @@ const ask = <A>(
       );
       return yield* answer;
     }),
-  ).pipe(
-    Effect.catchTag("ResourceNotAvailable", () =>
-      Effect.fail(new AssistantError({ message: "Turn on local AI first." })),
-    ),
   );
 
-export const loadModel = (model: LocalModel) =>
+export const loadModel = (slot: AssistantWorker["Service"], model: LocalModel) =>
   ask(
+    slot,
     () => WorkerRequest.cases.Load.make({ model }),
     (event) =>
       event._tag === "Loaded" && event.model === model
@@ -131,13 +143,27 @@ const answerFor =
         ? Option.some(Effect.fail(new AssistantError({ message: event.message })))
         : Option.none();
 
-export const generateReply = (messages: readonly ChatMessage[], tools: readonly ToolDefinition[]) =>
-  ask((id) => WorkerRequest.cases.Generate.make({ id, messages, tools }), answerFor("Generated"));
+export const generateReply = (
+  slot: AssistantWorker["Service"],
+  messages: readonly ChatMessage[],
+  tools: readonly ToolDefinition[],
+) =>
+  ask(
+    slot,
+    (id) => WorkerRequest.cases.Generate.make({ id, messages, tools }),
+    answerFor("Generated"),
+  );
 
-export const transcribeSamples = (samples: Float32Array<ArrayBuffer>) =>
-  ask((id) => WorkerRequest.cases.Transcribe.make({ id, samples }), answerFor("Transcribed"), [
-    samples.buffer,
-  ]);
+export const transcribeSamples = (
+  slot: AssistantWorker["Service"],
+  samples: Float32Array<ArrayBuffer>,
+) =>
+  ask(
+    slot,
+    (id) => WorkerRequest.cases.Transcribe.make({ id, samples }),
+    answerFor("Transcribed"),
+    [samples.buffer],
+  );
 
 /** What the UI hears without asking: download progress, and the worker breaking. */
 type WorkerNotice = Extract<WorkerEvent, { readonly _tag: "Progressed" | "Crashed" }>;
@@ -145,11 +171,38 @@ type WorkerNotice = Extract<WorkerEvent, { readonly _tag: "Progressed" | "Crashe
 const toNotice = (event: WorkerEvent): Option.Option<WorkerNotice> =>
   event._tag === "Progressed" || event._tag === "Crashed" ? Option.some(event) : Option.none();
 
-export const workerNotices = Stream.unwrap(
-  AssistantWorker.get.pipe(Effect.map((worker) => Stream.fromPubSub(worker.events))),
-).pipe(
-  Stream.flatMap((event) =>
-    Option.match(toNotice(event), { onNone: () => Stream.empty, onSome: Stream.make }),
+/** What the running worker tells the app: that it started, then each notice. */
+type WorkerLife =
+  | { readonly _tag: "Started" }
+  | { readonly _tag: "FailedToStart"; readonly message: string }
+  | WorkerNotice;
+
+/**
+ * Runs the worker for as long as the stream is consumed: starts it, puts it in
+ * the `AssistantWorker` slot, says so, then relays its notices. Listening
+ * starts before anyone can ask the worker for anything, so no download
+ * progress or crash is missed. Closing the stream terminates the worker.
+ */
+export const runAssistantWorker: Stream.Stream<WorkerLife, never, AssistantWorker> = Stream.unwrap(
+  Effect.gen(function* () {
+    const slot = yield* AssistantWorker;
+    const worker = yield* acquireAssistantWorker;
+    const notices = yield* PubSub.subscribe(worker.events);
+    yield* Effect.acquireRelease(Ref.set(slot, Option.some(worker)), () =>
+      Ref.set(slot, Option.none()),
+    );
+    return Stream.succeed<WorkerLife>({ _tag: "Started" }).pipe(
+      Stream.concat(
+        Stream.fromSubscription(notices).pipe(
+          Stream.flatMap((event) =>
+            Option.match(toNotice(event), { onNone: () => Stream.empty, onSome: Stream.make }),
+          ),
+        ),
+      ),
+    );
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed(Stream.succeed<WorkerLife>({ _tag: "FailedToStart", message: error.message })),
+    ),
   ),
-  Stream.catchTag("ResourceNotAvailable", () => Stream.empty),
 );

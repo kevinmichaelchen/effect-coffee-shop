@@ -18,11 +18,9 @@
     "format:check": "oxfmt --check ."
   },
   "dependencies": {
-    "@foldkit/ui": "catalog:",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "effect": "catalog:",
-    "foldkit": "catalog:",
     "tailwind-merge": "catalog:"
   },
   "devDependencies": {

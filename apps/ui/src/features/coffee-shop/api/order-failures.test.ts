@@ -13,8 +13,14 @@ type OrderRejection = Extract<OrderFailure, { readonly _tag: "Rejected" }>["reje
 
 const orderId = OrderId.make("order_01j9z3k6a0x8s5v2c4b7n1m3p6");
 
-const denied: OrderFailure = { _tag: "Denied", error: new Unauthorized() };
-const rejected = (rejection: OrderRejection): OrderFailure => ({ _tag: "Rejected", rejection });
+const commandId = "command-1";
+const denied: OrderFailure = { _tag: "Denied", commandId, error: new Unauthorized() };
+const rejected = (rejection: OrderRejection): OrderFailure => ({
+  _tag: "Rejected",
+  commandId,
+  rejection,
+});
+const unknown: OrderFailure = { _tag: "Unknown", commandId };
 
 describe("order failures", () => {
   test("each rejection says what the domain refused", () => {
@@ -38,7 +44,7 @@ describe("order failures", () => {
   });
 
   test("a denial asks for a sign-in, an unknown outcome asks to retry", () => {
-    expect([describeOrderFailure(denied), describeOrderFailure({ _tag: "Unknown" })]).toEqual([
+    expect([describeOrderFailure(denied), describeOrderFailure(unknown)]).toEqual([
       "Sign in to place and view orders.",
       "Unable to reach the coffee shop. Check your connection and try again.",
     ]);
@@ -46,7 +52,7 @@ describe("order failures", () => {
 
   test("only an unknown outcome may be retried with the same command id", () => {
     expect([
-      isRetryable({ _tag: "Unknown" }),
+      isRetryable(unknown),
       isRetryable(denied),
       isRetryable(rejected(new StaffOnly())),
     ]).toEqual([true, false, false]);

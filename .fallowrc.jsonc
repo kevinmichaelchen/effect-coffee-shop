@@ -73,13 +73,6 @@
       "files": ["packages/**/src/testing/**"],
       "rules": { "unused-files": "off" },
     },
-    {
-      // Fallow 3.53 reports type exports in the Foldkit UI that 3.45 missed.
-      // That UI is being replaced by Effect UI in its own change, so its
-      // exports are left alone here.
-      "files": ["apps/ui/**"],
-      "rules": { "unused-types": "off" },
-    },
   ],
   "duplicates": {
     "mode": "mild",

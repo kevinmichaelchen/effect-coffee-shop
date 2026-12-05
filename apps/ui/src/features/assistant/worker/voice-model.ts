@@ -13,7 +13,7 @@ export class VoiceModelError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("VoiceModelError", { message: Schema.String }) {}
 
-export type VoiceModel = AudioTranscriber;
+type VoiceModel = AudioTranscriber;
 
 const modelBaseUrl = "https://huggingface.co/LiquidAI/LFM3-Audio-2B-ONNX/resolve/main";
 const cacheName = "lfm3-audio-2b-onnx";

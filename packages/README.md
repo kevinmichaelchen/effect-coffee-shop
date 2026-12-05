@@ -14,7 +14,7 @@ shared ones sit directly beside it, and `tooling/` holds the lint and architectu
 | [`coffee/presentation/http`](./coffee/presentation/http)       | REST surfaces                                                            |
 | [`coffee/presentation/mcp`](./coffee/presentation/mcp)         | MCP resources, prompts, tools, HTTP layer                                |
 | [`http-routing`](./http-routing)                               | Wide-event request logging for HTTP                                      |
-| [`ui-kit`](./ui-kit)                                           | Foldkit view primitives and theme utilities                              |
+| [`ui-kit`](./ui-kit)                                           | Effect UI primitives and theme utilities                                 |
 | [`turbo-cache`](./turbo-cache)                                 | Self-hosted Turborepo remote cache service                               |
 | [`tooling`](./tooling)                                         | Oxlint profiles, the `house` plugin, Fallow rule packs                   |
 

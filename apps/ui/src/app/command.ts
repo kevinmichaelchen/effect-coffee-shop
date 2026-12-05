@@ -2,17 +2,18 @@ import { CustomerApi } from "@effect-coffee-shop/coffee-domain/CustomerApi.api";
 import type { CoffeeOrder } from "@effect-coffee-shop/coffee-domain/Order/CoffeeOrder";
 import { makeOrderId, OrderId } from "@effect-coffee-shop/coffee-domain/Order/Order.id";
 import { StaffApi } from "@effect-coffee-shop/coffee-domain/StaffApi.api";
-import * as DomainFoldkit from "@alchemy.run/domain/Foldkit";
-import { Effect, Match, Option, Schema } from "effect";
-import { Command } from "foldkit";
-import { load, pushUrl } from "foldkit/navigation";
+import * as DomainEffectUI from "@alchemy.run/domain/EffectUI";
+import { Effect, Option, Schema } from "effect";
+import { HttpClient } from "effect/http";
+import { Command, Component, Router } from "effect/ui";
 import { ThemePreference, applyTheme } from "@effect-coffee-shop/ui-kit/components/theme";
 import {
+  AssistantWorker,
   generateReply,
   loadModel,
   transcribeSamples,
 } from "#features/assistant/api/assistant-worker.ts";
-import { finishRecording } from "#features/assistant/api/microphone.ts";
+import { finishRecording, Microphone } from "#features/assistant/api/microphone.ts";
 import { messagesFor } from "#features/assistant/lib/prompt.ts";
 import { LocalModel } from "#features/assistant/lib/protocol.ts";
 import {
@@ -31,57 +32,19 @@ import {
   unreachableMessage,
 } from "#features/coffee-shop/api/order-failures.ts";
 import type { PlaceOrderRequest } from "#features/coffee-shop/lib/coffee-schemas.ts";
-import { AuthAction, type OrderActionName } from "#app/model.ts";
-import { Message } from "../message.ts";
+import { Message } from "#app/message.ts";
+import { AuthAction, type OrderActionAttempt } from "#app/model.ts";
+import { mcpAuthorizePath } from "#app/route.ts";
 
-/** The customer Api as Foldkit Commands: each takes its target, input and command id. */
-const CustomerDomain = DomainFoldkit.make(CustomerApi);
+/** The customer Api as Effect UI Commands: each takes its input and, for a retry, its command id. */
+export const CustomerDomain = DomainEffectUI.make(CustomerApi);
 
-/** The staff Api as Foldkit Commands. */
-const StaffDomain = DomainFoldkit.make(StaffApi);
-
-type PlaceOrderResult = Extract<
-  (typeof CustomerDomain)["Message"]["Type"],
-  { readonly _tag: "SucceededPlaceOrder" | "FailedPlaceOrder" }
->;
-
-const toPlaceOrderMessage = Match.type<PlaceOrderResult>().pipe(
-  Match.tagsExhaustive({
-    SucceededPlaceOrder: ({ reply }) =>
-      Message.SucceededPlaceOrder({ order: toCoffeeOrder(reply.order) }),
-    FailedPlaceOrder: ({ failure }) =>
-      Message.FailedPlaceOrder({
-        message: describeOrderFailure(failure),
-        retryable: isRetryable(failure),
-      }),
-  }),
-);
-
-const orderActionSucceeded = (reply: { readonly order: CoffeeOrder }) =>
-  Message.SucceededOrderAction({ order: toCoffeeOrder(reply.order) });
-
-const orderActionFailed = (failure: OrderFailure) =>
-  Message.FailedOrderAction({
-    message: describeOrderFailure(failure),
-    retryable: isRetryable(failure),
-  });
-
-const toOrderActionMessage = Match.type<(typeof StaffDomain)["Message"]["Type"]>().pipe(
-  Match.tagsExhaustive({
-    SucceededStartBrewing: ({ reply }) => orderActionSucceeded(reply),
-    SucceededMarkReady: ({ reply }) => orderActionSucceeded(reply),
-    SucceededPickUpOrder: ({ reply }) => orderActionSucceeded(reply),
-    SucceededCancelOrder: ({ reply }) => orderActionSucceeded(reply),
-    FailedStartBrewing: ({ failure }) => orderActionFailed(failure),
-    FailedMarkReady: ({ failure }) => orderActionFailed(failure),
-    FailedPickUpOrder: ({ failure }) => orderActionFailed(failure),
-    FailedCancelOrder: ({ failure }) => orderActionFailed(failure),
-  }),
-);
+/** The staff Api as Effect UI Commands. */
+export const StaffDomain = DomainEffectUI.make(StaffApi);
 
 /**
  * Turns an Effect's typed failure (every failure carries a readable message)
- * and any defect into a failure Message, so a Command's error channel is empty.
+ * and any defect into a failure Message, so a Command never fails.
  */
 const recoverWith =
   <Failed>(onFailure: (fields: { readonly message: string }) => Failed) =>
@@ -95,158 +58,171 @@ const recoverWith =
 
 // NAVIGATION
 
-export const NavigateInternal = Command.define("NavigateInternal", {
-  args: { url: Schema.String },
-  messages: [Message.CompletedNavigateInternal],
-  execute: ({ url }) => pushUrl(url).pipe(Effect.as(Message.CompletedNavigateInternal())),
-});
-
-export const LoadExternal = Command.define("LoadExternal", {
-  args: { href: Schema.String },
-  messages: [Message.CompletedLoadExternal],
-  execute: ({ href }) => load(href).pipe(Effect.as(Message.CompletedLoadExternal())),
-});
+/** Leaves the app for the MCP authorize endpoint, which the server serves, not the router. */
+export const loadMcpAuthorize = () =>
+  Router.Load.make({ href: mcpAuthorizePath }).pipe(Command.asNoop);
 
 // THEME
 
-export const ApplyTheme = Command.define("ApplyTheme", {
-  args: { theme: ThemePreference },
-  messages: [Message.CompletedApplyTheme],
-  execute: ({ theme }) =>
+export const ApplyTheme = Command.make(
+  "ApplyTheme",
+  { args: { theme: ThemePreference } },
+  ({ theme }) =>
     Effect.sync(() => {
       applyTheme(theme);
-      return Message.CompletedApplyTheme();
+      return Component.noop;
     }),
-});
+);
 
 // VIEWER AND PASSKEY AUTH
 
-export const FetchViewer = Command.define("FetchViewer", {
-  messages: [Message.SucceededFetchViewer, Message.FailedFetchViewer],
-  execute: fetchViewer.pipe(
-    Effect.map((viewer) => Message.SucceededFetchViewer({ viewer })),
-    recoverWith(Message.FailedFetchViewer),
-  ),
-});
-
-const runAuth = (action: AuthAction, displayName: string) => {
-  const attempt =
-    action === "create-account"
-      ? authClient.register(displayName)
-      : action === "sign-in"
-        ? authClient.signIn()
-        : authClient.signOut();
-  return Effect.promise(async () => attempt).pipe(
-    Effect.map((result) =>
-      result.ok
-        ? Message.SucceededAuth({ action })
-        : Message.FailedAuth({ message: result.message }),
+export class FetchViewer extends Command.Service<FetchViewer>()("FetchViewer", {
+  success: Message,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      HttpClient.HttpClient,
+      (client) => () =>
+        fetchViewer.pipe(
+          Effect.map((viewer) => Message.SucceededFetchViewer({ viewer })),
+          recoverWith(Message.FailedFetchViewer),
+          Effect.provideService(HttpClient.HttpClient, client),
+        ),
     ),
   );
-};
+}
 
-export const RunPasskeyAuth = Command.define("RunPasskeyAuth", {
+export class RunPasskeyAuth extends Command.Service<RunPasskeyAuth>()("RunPasskeyAuth", {
   args: { action: AuthAction, displayName: Schema.String },
-  messages: [Message.SucceededAuth, Message.FailedAuth],
-  execute: ({ action, displayName }) => runAuth(action, displayName),
-});
+  success: Message,
+}) {
+  static readonly layer = this.toLayer(({ action, displayName }) =>
+    Effect.promise(async () =>
+      action === "create-account"
+        ? authClient.register(displayName)
+        : action === "sign-in"
+          ? authClient.signIn()
+          : authClient.signOut(),
+    ).pipe(
+      Effect.map((result) =>
+        result.ok
+          ? Message.SucceededAuth({ action })
+          : Message.FailedAuth({ message: result.message }),
+      ),
+    ),
+  );
+}
 
 // MENU AND ORDERS
 
-export const FetchMenu = Command.define("FetchMenu", {
-  messages: [Message.SucceededFetchMenu, Message.FailedFetchMenu],
+export class FetchMenu extends Command.Service<FetchMenu>()("FetchMenu", { success: Message }) {
   // The typed client already retries transient failures and times each attempt out.
-  execute: fetchMenu.pipe(
-    Effect.map((menu) => Message.SucceededFetchMenu({ menu })),
-    recoverWith(Message.FailedFetchMenu),
-  ),
-});
+  static readonly layer = this.toLayer(
+    Effect.map(
+      HttpClient.HttpClient,
+      (client) => () =>
+        fetchMenu.pipe(
+          Effect.map((menu) => Message.SucceededFetchMenu({ menu })),
+          recoverWith(Message.FailedFetchMenu),
+          Effect.provideService(HttpClient.HttpClient, client),
+        ),
+    ),
+  );
+}
 
 /**
  * Opens a new ticket. Its id comes from the clock and randomness, so a Command
- * makes it; `update` then addresses PlaceOrder at it, and a retry of an
- * uncertain send reuses both ids.
+ * makes it; `update` then places the order under it, and a retry of an
+ * uncertain send reuses it.
  */
-export const StartOrder = Command.define("StartOrder", {
-  args: { commandId: Schema.String },
-  messages: [Message.StartedOrder],
-  execute: ({ commandId }) =>
-    makeOrderId.pipe(Effect.map((orderId) => Message.StartedOrder({ commandId, orderId }))),
-});
+export const StartOrder = Command.make("StartOrder", {}, () =>
+  makeOrderId.pipe(Effect.map((orderId) => Message.StartedOrder({ orderId }))),
+);
 
-/** Places the ticket `StartOrder` opened; the ids come from the Model so a retry repeats it once. */
+/**
+ * Places the ticket `StartOrder` opened. A retry passes the command id the
+ * uncertain send reported, so the order lands once.
+ */
 export const placeOrder = (args: {
-  readonly commandId: string;
   readonly orderId: string;
+  readonly commandId: Option.Option<string>;
   readonly request: PlaceOrderRequest;
 }) =>
-  Command.mapMessage(
-    CustomerDomain.PlaceOrder({
-      input: { ...args.request, orderId: OrderId.make(args.orderId) },
-      commandId: args.commandId,
+  CustomerDomain.PlaceOrder.make({
+    input: { ...args.request, orderId: OrderId.make(args.orderId) },
+    commandId: Option.getOrUndefined(args.commandId),
+  }).pipe(
+    Command.match({
+      onSuccess: ({ reply }) => Message.SucceededPlaceOrder({ order: toCoffeeOrder(reply.order) }),
+      onFailure: (failure) =>
+        Message.FailedPlaceOrder({
+          commandId: failure.commandId,
+          message: describeOrderFailure(failure),
+          retryable: isRetryable(failure),
+        }),
     }),
-    toPlaceOrderMessage,
   );
 
-/** Moves one ticket along the line; the command id comes from the Model so a retry moves it once. */
-export const runOrderAction = (args: {
-  readonly action: OrderActionName;
-  readonly commandId: string;
-  readonly orderId: string;
-}) => {
-  const { action, commandId, orderId } = args;
-  const input = { orderId: OrderId.make(orderId) };
-  switch (action) {
+const orderActionResult = Command.match({
+  onSuccess: ({ reply }: { readonly reply: { readonly order: CoffeeOrder } }) =>
+    Message.SucceededOrderAction({ order: toCoffeeOrder(reply.order) }),
+  onFailure: (failure: OrderFailure) =>
+    Message.FailedOrderAction({
+      commandId: failure.commandId,
+      message: describeOrderFailure(failure),
+      retryable: isRetryable(failure),
+    }),
+});
+
+/**
+ * Moves one ticket along the line. A retry passes the command id the
+ * uncertain send reported, so the ticket moves once.
+ */
+export const runOrderAction = (attempt: OrderActionAttempt) => {
+  const args = {
+    input: { orderId: OrderId.make(attempt.orderId) },
+    commandId: Option.getOrUndefined(attempt.commandId),
+  };
+  switch (attempt.action) {
     case "start-brewing":
-      return Command.mapMessage(
-        StaffDomain.StartBrewing({ input, commandId }),
-        toOrderActionMessage,
-      );
+      return StaffDomain.StartBrewing.make(args).pipe(orderActionResult);
     case "mark-ready":
-      return Command.mapMessage(StaffDomain.MarkReady({ input, commandId }), toOrderActionMessage);
+      return StaffDomain.MarkReady.make(args).pipe(orderActionResult);
     case "pick-up":
-      return Command.mapMessage(
-        StaffDomain.PickUpOrder({ input, commandId }),
-        toOrderActionMessage,
-      );
+      return StaffDomain.PickUpOrder.make(args).pipe(orderActionResult);
     case "cancel":
-      return Command.mapMessage(
-        StaffDomain.CancelOrder({ input, commandId }),
-        toOrderActionMessage,
-      );
+      return StaffDomain.CancelOrder.make(args).pipe(orderActionResult);
   }
 };
 
-// PAGE AND TOASTS
+// PAGE
 
-export const ScrollToOrders = Command.define("ScrollToOrders", {
-  messages: [Message.CompletedScrollToOrders],
+export const ScrollToOrders = Command.make("ScrollToOrders", {}, () =>
   // Wait a beat so the closing dialog has released its scroll lock first.
-  execute: Effect.sleep("100 millis").pipe(
+  Effect.sleep("100 millis").pipe(
     Effect.map(() => {
       document.getElementById("my-orders")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return Message.CompletedScrollToOrders();
+      return Component.noop;
     }),
   ),
-});
+);
 
-export const CopyUserId = Command.define("CopyUserId", {
-  args: { userId: Schema.String },
-  messages: [Message.SucceededCopyUserId, Message.FailedCopyUserId],
-  execute: ({ userId }) =>
+export const CopyUserId = Command.make(
+  "CopyUserId",
+  { args: { userId: Schema.String } },
+  ({ userId }) =>
     Effect.promise(async () => navigator.clipboard.writeText(userId)).pipe(
       Effect.as(Message.SucceededCopyUserId()),
       Effect.catchCause(() => Effect.succeed(Message.FailedCopyUserId())),
     ),
-});
+);
 
 // LOCAL AI
 
-export const DetectWebGpu = Command.define("DetectWebGpu", {
-  messages: [Message.DetectedWebGpu],
+export const DetectWebGpu = Command.make("DetectWebGpu", {}, () =>
   // lib.dom declares `navigator.gpu` unconditionally, but browsers without WebGPU
   // (or outside a secure context) leave it undefined, so read it as an Option.
-  execute: Effect.suspend(() =>
+  Effect.suspend(() =>
     Option.fromNullishOr(navigator.gpu).pipe(
       Option.match({
         onNone: () => Effect.succeed(false),
@@ -254,39 +230,61 @@ export const DetectWebGpu = Command.define("DetectWebGpu", {
       }),
     ),
   ).pipe(Effect.map((isSupported) => Message.DetectedWebGpu({ isSupported }))),
-});
+);
 
-export const LoadLocalModel = Command.define("LoadLocalModel", {
+export class LoadLocalModel extends Command.Service<LoadLocalModel>()("LoadLocalModel", {
   args: { model: LocalModel },
-  messages: [Message.LoadedLocalModel, Message.FailedLoadLocalModel],
-  execute: ({ model }) =>
-    loadModel(model).pipe(
-      Effect.as(Message.LoadedLocalModel({ model })),
-      recoverWith(({ message }) => Message.FailedLoadLocalModel({ model, message })),
-    ),
-});
+  success: Message,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const worker = yield* AssistantWorker;
+      return ({ model }) =>
+        loadModel(worker, model).pipe(
+          Effect.as(Message.LoadedLocalModel({ model })),
+          recoverWith(({ message }) => Message.FailedLoadLocalModel({ model, message })),
+        );
+    }),
+  );
+}
 
-export const AskAssistant = Command.define("AskAssistant", {
+export class AskAssistant extends Command.Service<AskAssistant>()("AskAssistant", {
   args: { requestId: Schema.Int, request: AssistantRequest },
-  messages: [Message.ReceivedAssistantTurn, Message.FailedAssistantTurn],
-  execute: ({ requestId, request }) => {
-    const tools = toolsFor(request);
-    return generateReply(messagesFor(request), toolDefinitions(tools)).pipe(
-      Effect.map((output) =>
-        Message.ReceivedAssistantTurn({ requestId, turn: decodeTurn(request.page, tools, output) }),
-      ),
-      recoverWith(({ message }) => Message.FailedAssistantTurn({ requestId, message })),
-    );
-  },
-});
+  success: Message,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const worker = yield* AssistantWorker;
+      return ({ requestId, request }) => {
+        const tools = toolsFor(request);
+        return generateReply(worker, messagesFor(request), toolDefinitions(tools)).pipe(
+          Effect.map((output) =>
+            Message.ReceivedAssistantTurn({
+              requestId,
+              turn: decodeTurn(request.page, tools, output),
+            }),
+          ),
+          recoverWith(({ message }) => Message.FailedAssistantTurn({ requestId, message })),
+        );
+      };
+    }),
+  );
+}
 
-export const TranscribeRecording = Command.define("TranscribeRecording", {
-  args: { recordingId: Schema.Int },
-  messages: [Message.ReceivedTranscript, Message.FailedTranscript],
-  execute: ({ recordingId }) =>
-    finishRecording.pipe(
-      Effect.flatMap(transcribeSamples),
-      Effect.map((text) => Message.ReceivedTranscript({ recordingId, text })),
-      recoverWith(({ message }) => Message.FailedTranscript({ recordingId, message })),
-    ),
-});
+export class TranscribeRecording extends Command.Service<TranscribeRecording>()(
+  "TranscribeRecording",
+  { args: { recordingId: Schema.Int }, success: Message },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const worker = yield* AssistantWorker;
+      const microphone = yield* Microphone;
+      return ({ recordingId }) =>
+        finishRecording(microphone).pipe(
+          Effect.flatMap((samples) => transcribeSamples(worker, samples)),
+          Effect.map((text) => Message.ReceivedTranscript({ recordingId, text })),
+          recoverWith(({ message }) => Message.FailedTranscript({ recordingId, message })),
+        );
+    }),
+  );
+}

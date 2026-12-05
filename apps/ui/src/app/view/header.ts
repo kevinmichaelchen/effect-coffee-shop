@@ -1,142 +1,108 @@
-import { Dialog } from "@foldkit/ui";
-import {
-  button,
-  linkButton,
-  type ButtonVariant,
-} from "@effect-coffee-shop/ui-kit/components/button";
-import { overlay } from "@effect-coffee-shop/ui-kit/components/overlay";
-import { text } from "@effect-coffee-shop/ui-kit/components/text";
-import { themeToggle } from "@effect-coffee-shop/ui-kit/components/theme";
-import { Message } from "../../message.ts";
+import { Button, LinkButton, type ButtonStyle } from "@effect-coffee-shop/ui-kit/components/button";
+import { Overlay } from "@effect-coffee-shop/ui-kit/components/overlay";
+import { H1, Text } from "@effect-coffee-shop/ui-kit/components/text";
+import { ThemeToggle } from "@effect-coffee-shop/ui-kit/components/theme";
+import { Message } from "#app/message.ts";
 import { ordersOf, type Model } from "#app/model.ts";
-import { staffRouter, shopRouter } from "#app/route.ts";
-import type { Builder } from "#app/view/builder.ts";
+import { AppRoute } from "#app/route.ts";
+import type { H } from "#app/view/shared.ts";
 
 interface NavLink {
   readonly href: string;
   readonly label: string;
-  readonly variant: ButtonVariant;
+  readonly variant: NonNullable<ButtonStyle["variant"]>;
 }
 
 const navLinksFor = (target: "shop" | "staff"): readonly NavLink[] => [
   target === "staff"
-    ? { href: staffRouter(), label: "Staff queue", variant: "outline" }
-    : { href: shopRouter(), label: "Customer workspace", variant: "outline" },
+    ? { href: AppRoute.Staff.href(), label: "Staff queue", variant: "outline" }
+    : { href: AppRoute.Shop.href(), label: "Customer workspace", variant: "outline" },
 ];
 
-function sessionSummary(active: number, total: number, h: Builder) {
-  return h.div(
-    [h.Class("flex flex-wrap items-center gap-3 text-sm text-muted-foreground")],
-    [
-      text(
-        {},
-        [h.span([h.Class("font-semibold text-foreground")], [String(active)]), " active"],
-        h,
+const SessionSummary = (h: H, active: number, total: number) =>
+  h.div
+    .class("flex flex-wrap items-center gap-3 text-sm text-muted-foreground")
+    .children(
+      Text(h).children(
+        h.span.class("font-semibold text-foreground").children(String(active)),
+        " active",
       ),
-      text({}, [h.span([h.Class("font-semibold text-foreground")], [String(total)]), " total"], h),
-    ],
-  );
-}
+      Text(h).children(
+        h.span.class("font-semibold text-foreground").children(String(total)),
+        " total",
+      ),
+    );
 
-function menuDrawer(model: Model, links: readonly NavLink[], active: number, h: Builder) {
-  return h.submodel({
-    slotId: model.menuDialog.id,
-    model: model.menuDialog,
-    view: Dialog.view,
-    viewInputs: {
-      hasDescription: true,
-      toView: (info: Dialog.RenderInfo) =>
-        overlay(
-          "right",
-          info,
-          {
-            title: "Workspace menu",
-            description: "Navigation and theme controls.",
-            body: [
-              sessionSummary(active, ordersOf(model).length, h),
-              h.div(
-                [h.Class("grid gap-2")],
-                links.map((link) =>
-                  linkButton(
-                    { className: "justify-center", href: link.href, variant: link.variant },
-                    [link.label],
-                    h,
-                  ),
-                ),
-              ),
-              themeToggle({ theme: model.theme, onToggle: Message.ClickedToggleTheme() }, h),
-            ],
-            footer: [button({ attributes: [...info.closeButton], variant: "ghost" }, ["Close"], h)],
-          },
-          h,
+const MenuDrawer = (h: H, model: Model, links: readonly NavLink[], active: number) =>
+  Overlay(h, {
+    key: "menu-dialog",
+    open: model.menuOpen,
+    placement: "right",
+    title: "Workspace menu",
+    description: "Navigation and theme controls.",
+    body: [
+      SessionSummary(h, active, ordersOf(model).length),
+      h.div
+        .class("grid gap-2")
+        .children(
+          links.map((link) =>
+            LinkButton(h, link.href, { className: "justify-center", variant: link.variant })
+              .key(link.href)
+              .on("click", Message.ClickedMenuLink())
+              .children(link.label),
+          ),
         ),
-    },
-    toParentMessage: (message) => Message.GotMenuDialogMessage({ message }),
+      ThemeToggle(h, { theme: model.theme, onToggle: Message.ClickedToggleTheme() }),
+    ],
+    close: { label: "Close", variant: "ghost" },
+    onRequestClose: (reason) => Message.RequestedCloseMenu({ reason }),
   });
-}
 
-export interface HeaderProps {
+interface HeaderProps {
   readonly title: string;
   readonly footerLabel: string;
   readonly target: "shop" | "staff";
   readonly active: number;
 }
 
-function headerRow(model: Model, props: HeaderProps, links: readonly NavLink[], h: Builder) {
-  return h.div(
-    [h.Class("flex min-h-14 items-start justify-between gap-3")],
-    [
-      h.div(
-        [h.Class("grid min-w-0 flex-1 gap-1")],
-        [
-          text({ className: "text-xs font-medium text-muted-foreground" }, ["Coffee shop"], h),
-          text(
-            { as: "h1", className: "max-w-3xl text-2xl font-semibold leading-tight md:text-3xl" },
-            [props.title],
-            h,
-          ),
-        ],
+const HeaderRow = (h: H, model: Model, props: HeaderProps, links: readonly NavLink[]) =>
+  h.div.class("flex min-h-14 items-start justify-between gap-3").children(
+    h.div
+      .class("grid min-w-0 flex-1 gap-1")
+      .children(
+        Text(h, "text-xs font-medium text-muted-foreground").children("Coffee shop"),
+        H1(h, "max-w-3xl text-2xl font-semibold leading-tight md:text-3xl").children(props.title),
       ),
-      h.div(
-        [h.Class("hidden shrink-0 items-center gap-2 md:flex")],
-        [
-          ...links.map((link) =>
-            linkButton({ href: link.href, size: "sm", variant: link.variant }, [link.label], h),
-          ),
-          themeToggle(
-            { compact: true, theme: model.theme, onToggle: Message.ClickedToggleTheme() },
-            h,
-          ),
-        ],
+    h.div.class("hidden shrink-0 items-center gap-2 md:flex").children(
+      links.map((link) =>
+        LinkButton(h, link.href, { size: "sm", variant: link.variant })
+          .key(link.href)
+          .children(link.label),
       ),
-      button(
-        {
-          attributes: [h.OnClick(Message.ClickedOpenMenu()), h.AriaLabel("Open navigation menu")],
-          className: "md:hidden",
-          size: "icon",
-          variant: "outline",
-        },
-        ["☰"],
-        h,
-      ),
-    ],
+      ThemeToggle(h, {
+        compact: true,
+        theme: model.theme,
+        onToggle: Message.ClickedToggleTheme(),
+      }),
+    ),
+    Button(h, { className: "md:hidden", size: "icon", variant: "outline" })
+      .attr("aria-label", "Open navigation menu")
+      .on("click", Message.ClickedOpenMenu())
+      .children("☰"),
   );
-}
 
-export function pageHeader(model: Model, props: HeaderProps, h: Builder) {
+export const PageHeader = (h: H, model: Model, props: HeaderProps) => {
   const links = navLinksFor(props.target);
-  return h.header(
-    [h.Class("grid gap-4 border-b border-border pb-4")],
-    [
-      headerRow(model, props, links, h),
-      h.div(
-        [h.Class("flex flex-wrap items-center justify-between gap-3")],
-        [
-          text({ className: "text-sm text-muted-foreground" }, [props.footerLabel], h),
-          sessionSummary(props.active, ordersOf(model).length, h),
-        ],
-      ),
-      menuDrawer(model, links, props.active, h),
-    ],
-  );
-}
+  return h.header
+    .class("grid gap-4 border-b border-border pb-4")
+    .children(
+      HeaderRow(h, model, props, links),
+      h.div
+        .class("flex flex-wrap items-center justify-between gap-3")
+        .children(
+          Text(h, "text-sm text-muted-foreground").children(props.footerLabel),
+          SessionSummary(h, props.active, ordersOf(model).length),
+        ),
+      MenuDrawer(h, model, links, props.active),
+    );
+};

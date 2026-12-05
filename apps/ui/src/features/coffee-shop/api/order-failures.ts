@@ -3,15 +3,14 @@ import type { MarkReady } from "@effect-coffee-shop/coffee-domain/Order/MarkRead
 import type { PickUpOrder } from "@effect-coffee-shop/coffee-domain/Order/PickUpOrder.command";
 import type { PlaceOrder } from "@effect-coffee-shop/coffee-domain/Order/PlaceOrder.command";
 import type { StartBrewing } from "@effect-coffee-shop/coffee-domain/Order/StartBrewing.command";
-import type { Failure } from "@alchemy.run/domain/Foldkit";
+import type { Failure } from "@alchemy.run/domain/EffectUI";
 import * as Match from "effect/Match";
 import { getStatusLabel } from "#features/coffee-shop/lib/coffee.ts";
 
 /**
- * How an order command answers when it does not succeed, as the Foldkit
+ * How an order command answers when it does not succeed, as the Effect UI
  * adapter reports it: the domain's refusal, the session's `Unauthorized`, or
- * a command id that was already sent with another input, or an outcome the
- * client never learned.
+ * an outcome the client never learned.
  */
 export type OrderFailure = Failure<
   | typeof PlaceOrder
@@ -46,7 +45,6 @@ export const describeOrderFailure = (failure: OrderFailure): string =>
     Match.tagsExhaustive({
       Rejected: ({ rejection }) => describeRejection(rejection),
       Denied: () => "Sign in to place and view orders.",
-      Reused: () => "That request was already sent with different details. Try again.",
       Unknown: () => unreachableMessage,
     }),
   );

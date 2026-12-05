@@ -1,10 +1,7 @@
 import { Effect, Option, PubSub, Ref } from "effect";
-import type { ManagedResource } from "foldkit";
 import { describe, expect, test } from "vitest";
-import { AssistantWorker, generateReply } from "#features/assistant/api/assistant-worker.ts";
+import { type AssistantWorker, generateReply } from "#features/assistant/api/assistant-worker.ts";
 import type { WorkerEvent, WorkerRequest } from "#features/assistant/lib/protocol.ts";
-
-type Services = ManagedResource.ServiceOf<typeof AssistantWorker>;
 
 /**
  * Stands in for the worker thread: answers each request with the events the test
@@ -12,7 +9,10 @@ type Services = ManagedResource.ServiceOf<typeof AssistantWorker>;
  */
 const withWorker = <A, E>(
   answer: (request: WorkerRequest) => ReadonlyArray<WorkerEvent>,
-  body: (sent: Ref.Ref<ReadonlyArray<WorkerRequest>>) => Effect.Effect<A, E, Services>,
+  body: (
+    slot: AssistantWorker["Service"],
+    sent: Ref.Ref<ReadonlyArray<WorkerRequest>>,
+  ) => Effect.Effect<A, E>,
 ) =>
   Effect.gen(function* () {
     const events = yield* PubSub.unbounded<WorkerEvent>();
@@ -27,7 +27,9 @@ const withWorker = <A, E>(
       Ref.update(sent, (requests) => [...requests, request]).pipe(
         Effect.andThen(Effect.forEach(answer(request), publish, { discard: true, concurrency: 1 })),
       );
-    const service = Ref.makeUnsafe(
+    const service: AssistantWorker["Service"] = Ref.makeUnsafe(Option.none());
+    yield* Ref.set(
+      service,
       Option.some({
         send,
         events,
@@ -35,10 +37,11 @@ const withWorker = <A, E>(
         nextId: Ref.getAndUpdate(requestCount, (count) => count + 1).pipe(Effect.map(String)),
       }),
     );
-    return yield* body(sent).pipe(Effect.provideService(AssistantWorker._tag, service));
+    return yield* body(service, sent);
   });
 
-const ask = () => generateReply([{ role: "user", content: "hi" }], []);
+const ask = (slot: AssistantWorker["Service"]) =>
+  generateReply(slot, [{ role: "user", content: "hi" }], []);
 
 const replied = (id: string, text: string): WorkerEvent => ({ _tag: "Generated", id, text });
 
@@ -47,7 +50,7 @@ describe("assistant worker requests", () => {
     const reply = await Effect.runPromise(
       withWorker(
         (request) => (request._tag === "Generate" ? [replied(request.id, "hello")] : []),
-        () => ask(),
+        (slot) => ask(slot),
       ),
     );
     expect(reply).toBe("hello");
@@ -64,7 +67,7 @@ describe("assistant worker requests", () => {
                 replied(request.id, "right"),
               ]
             : [],
-        () => ask(),
+        (slot) => ask(slot),
       ),
     );
     expect(reply).toBe("right");
@@ -77,21 +80,26 @@ describe("assistant worker requests", () => {
           request._tag === "Generate"
             ? [{ _tag: "Failed", id: request.id, message: "no model" }]
             : [],
-        () => Effect.flip(ask()),
+        (slot) => Effect.flip(ask(slot)),
       ),
     );
     expect(error.message).toBe("no model");
+  });
+
+  test("a request with no worker running asks to turn local AI on", async () => {
+    const error = await Effect.runPromise(Effect.flip(ask(Ref.makeUnsafe(Option.none()))));
+    expect(error.message).toBe("Turn on local AI first.");
   });
 
   test("a latched crash fails a later request without sending it", async () => {
     const run = await Effect.runPromise(
       withWorker(
         () => [{ _tag: "Crashed", message: "model died" }],
-        (sent) =>
+        (slot, sent) =>
           Effect.gen(function* () {
-            yield* Effect.flip(ask());
+            yield* Effect.flip(ask(slot));
             const before = yield* Ref.get(sent);
-            const later = yield* Effect.flip(ask());
+            const later = yield* Effect.flip(ask(slot));
             const after = yield* Ref.get(sent);
             return { later, sentNothingMore: after.length === before.length } as const;
           }),

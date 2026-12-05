@@ -1,5 +1,5 @@
 flowchart TB
-  UI["Foldkit browser app<br/>0.170.0"] -->|Customer and staff APIs| Worker["Cloudflare Worker<br/>Effect 4.1.1"]
+  UI["Effect UI browser app"] -->|Customer and staff APIs| Worker["Cloudflare Worker<br/>Effect 4.1.1"]
   AI["MCP client / assistant"] -->|/mcp| MCP["MCP resources + tools<br/>NEW: ordering skill"]
   MCP --> Worker
   Worker -->|Authenticated requests| Domain["Coffee domain<br/>Alchemy Durable Objects"]
