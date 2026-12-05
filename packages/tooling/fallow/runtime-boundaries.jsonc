@@ -2,7 +2,7 @@
   "$schema": "../../../node_modules/fallow/rule-pack-schema.json",
   "version": 1,
   "name": "runtime-boundaries",
-  "description": "Keep direct side effects out of the portable core. Zones and allowed imports between workspaces live in .fallowrc.jsonc; banned outside modules live in packages/tooling/oxlint.profiles.ts.",
+  "description": "Keep direct side effects out of the portable core. Zones and allowed imports between workspaces live in .fallowrc.jsonc; banned outside modules live in .oxlintrc.json.",
   "rules": [
     {
       "id": "core-no-direct-effects",

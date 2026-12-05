@@ -1,8 +1,8 @@
 import { definePlugin, defineRule, type Context, type ESTree, type Visitor } from "@oxlint/plugins";
 
 // House rules that no published Oxlint plugin covers. They are syntactic, so
-// they run in Oxlint's JS plugin host next to the Effect style plugin. Both
-// profiles in `oxlint.profiles.ts` load this file as the `house` plugin.
+// they run in Oxlint's JS plugin host next to the Effect style plugin. The root
+// `.oxlintrc.json` loads this file as the `house` plugin.
 
 const none: Visitor = {};
 

@@ -1,3 +1,23 @@
+# Supply chain: a release must be a day old before it installs, except the
+# fast-moving first-party toolchain below.
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - effect
+  - "@effect/*"
+  - tsrs
+  - alchemy
+  - "@alchemy.run/*"
+  - "@distilled.cloud/*"
+  - "@cloudflare/workers-types"
+# Tools that offer to install bundled agent skills on install; not wanted here.
+permissions:
+  fallow:
+    skills: false
+  varlock:
+    skills: false
+  "@alchemy.run/domain":
+    skills: false
+
 packages:
   - "apps/*"
   - "packages/http-routing"
@@ -71,22 +91,6 @@ patchedDependencies:
   "@yielded/auth-persistence@0.1.0-beta.50": "patches/@yielded__auth-persistence@0.1.0-beta.50.patch"
   "@alchemy.run/rivet@2.0.0-beta.88": "patches/@alchemy.run__rivet@2.0.0-beta.88.patch"
 
-minimumReleaseAge: 1440
-minimumReleaseAgeExclude:
-  - effect
-  - "@effect/*"
-  - tsrs
-  - alchemy
-  - "@alchemy.run/*"
-  - "@distilled.cloud/*"
-  - "@cloudflare/workers-types"
-permissions:
-  "@alchemy.run/domain":
-    skills: false
-  fallow:
-    skills: false
-  varlock:
-    skills: false
 allowBuilds:
   cbor-extract: false
   esbuild: true

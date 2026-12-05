@@ -1,7 +1,7 @@
-import { Match, Option, Stream } from "effect";
+import { Match, Option, Predicate, Stream } from "effect";
 import { Router, Subscription } from "effect/ui";
 import { runAssistantWorker } from "#features/assistant/api/assistant-worker.ts";
-import { holdMicrophone } from "#features/assistant/api/microphone.ts";
+import { holdMicrophone, MicrophoneLife } from "#features/assistant/api/microphone.ts";
 import { wantsWorker } from "#features/assistant/lib/state.ts";
 import { feedFor } from "#app/feed.ts";
 import { type Connection, liveOrders } from "#app/live-orders.ts";
@@ -29,7 +29,7 @@ export const subscriptions = (model: Model) => [
         [
           connection.userId,
           connection.feed._tag,
-          connection.feed._tag === "CustomerOrders" ? connection.feed.customerId : "",
+          Predicate.isTagged(connection.feed, "CustomerOrders") ? connection.feed.customerId : "",
         ],
         () => liveOrders(connection),
       ),
@@ -57,10 +57,11 @@ export const subscriptions = (model: Model) => [
     Subscription.make(
       "microphone",
       holdMicrophone.pipe(
-        Stream.map((life) =>
-          life._tag === "Started"
-            ? Message.AcquiredMicrophone()
-            : Message.FailedAcquireMicrophone({ message: life.message }),
+        Stream.map(
+          MicrophoneLife.$match({
+            Started: () => Message.AcquiredMicrophone(),
+            FailedToStart: ({ message }) => Message.FailedAcquireMicrophone({ message }),
+          }),
         ),
       ),
     ),

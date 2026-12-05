@@ -5,6 +5,7 @@ import type { PlaceOrder } from "@effect-coffee-shop/coffee-domain/Order/PlaceOr
 import type { StartBrewing } from "@effect-coffee-shop/coffee-domain/Order/StartBrewing.command";
 import type { Failure } from "@alchemy.run/domain/EffectUI";
 import * as Match from "effect/Match";
+import * as Predicate from "effect/Predicate";
 import { getStatusLabel } from "#features/coffee-shop/lib/coffee.ts";
 
 /**
@@ -53,4 +54,5 @@ export const describeOrderFailure = (failure: OrderFailure): string =>
  * A refusal is final, so the next attempt gets a new command id. An unknown
  * outcome may have committed, so its retry keeps the original one.
  */
-export const isRetryable = (failure: OrderFailure): boolean => failure._tag === "Unknown";
+export const isRetryable = (failure: OrderFailure): boolean =>
+  Predicate.isTagged(failure, "Unknown");

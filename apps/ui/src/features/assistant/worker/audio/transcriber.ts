@@ -1,9 +1,9 @@
 import type { Tokenizer } from "@huggingface/tokenizers";
 import type { InferenceSession, Tensor } from "onnxruntime-web";
-import { extractAudioFeatures } from "./log-mel.kernel";
-import { createDecoder } from "./decoder";
-import { createSession, loadTokenizer } from "./model-assets";
-import { disposeTensors, required } from "./ort";
+import { extractAudioFeatures } from "./log-mel.kernel.ts";
+import { createDecoder } from "./decoder.ts";
+import { createSession, loadTokenizer } from "./model-assets.ts";
+import { disposeTensors, required } from "./ort.ts";
 
 /** Structural injection accepts both onnxruntime-web/webgpu and onnxruntime-node. */
 export interface AudioOrt {
@@ -115,7 +115,7 @@ export const loadAudioTranscriber = async (
   const decoder = await createSession(
     options,
     precision === "fp32" ? "decoder" : `decoder_${precision}`,
-  ).catch(async (error: unknown) => {
+  ).catch(async (error) => {
     await encoder.release();
     throw error;
   });

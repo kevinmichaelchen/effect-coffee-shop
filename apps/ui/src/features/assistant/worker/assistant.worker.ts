@@ -112,7 +112,7 @@ const program = Effect.gen(function* () {
     });
 
   // The runner forks one fiber per request, so a slow answer never blocks the next message.
-  yield* backing.run((_port: number, data: unknown) =>
+  yield* backing.run((_port, data) =>
     Effect.matchEffect(Schema.decodeUnknownEffect(WorkerRequest)(data), {
       onFailure: () => Effect.void,
       onSuccess: (request) =>

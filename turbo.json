@@ -1,9 +1,25 @@
 {
-  "$schema": "https://turborepo.dev/schema.json",
-  "futureFlags": {
-    "affectedUsingTaskInputs": true,
-    "watchUsingTaskInputs": true
-  },
+  "$schema": "./node_modules/turbo/schema.json",
+  "ui": "stream",
+  // Local cache capped well under 1 GB; Turbo evicts the oldest entries once it is exceeded.
+  "cacheMaxSize": "900MB",
+  // `--affected` picks a task only when a changed file matches that task's inputs.
+  "futureFlags": { "affectedUsingTaskInputs": true },
+  // Self-hosted remote cache (packages/turbo-cache); artifacts are signed.
+  "remoteCache": { "signature": true },
+  // Tool configuration every task reads.
+  "globalDependencies": [
+    "pnpm-workspace.yaml",
+    "mise.toml",
+    "tsconfig.json",
+    ".oxlintrc.json",
+    "oxfmt.config.ts",
+    "tools/baseline/**",
+    "tools/oxlint/**",
+    "packages/tooling/oxlint-plugin-*.ts",
+    "packages/tooling/vendor/**/*.ts",
+    "patches/*.patch"
+  ],
   "tasks": {
     "build": {
       "description": "Build distributable workspace artifacts.",
@@ -79,7 +95,10 @@
       "inputs": [
         "package.json",
         ".fallowrc.jsonc",
+        ".oxlintrc.json",
         "turbo.json",
+        "tsconfig.json",
+        "oxfmt.config.ts",
         "*.md",
         "docs/**/*.md",
         ".agents/**/*.md"
@@ -101,15 +120,5 @@
       "outputs": [],
       "outputLogs": "new-only"
     }
-  },
-  "globalDependencies": [
-    "pnpm-workspace.yaml",
-    "mise.toml",
-    "packages/tooling/oxlint*.ts",
-    "packages/tooling/vendor/**/*.ts",
-    "patches/*.patch"
-  ],
-  "remoteCache": {
-    "signature": true
   }
 }

@@ -22,6 +22,7 @@ export const AppNoDeps = App.make({
     return result.toast === undefined
       ? step
       : step.send(ToastProvider, {
+          // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- effect/ui/kit keeps ToastProvider's message schema private; senders post the plain value.
           _tag: "RequestedAdd",
           toast: {
             // One toast per outcome: the same outcome again restarts its timer.

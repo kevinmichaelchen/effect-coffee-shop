@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { apiBaseUrl } from "./domain-clients.ts";
 
@@ -20,7 +21,7 @@ export class CoffeeReadFailed extends Schema.TaggedError<
 
 /** The boundary turns a client or decode failure into one sentence a visitor can act on. */
 const messageFor = (error: HttpClientError.HttpClientError | Schema.SchemaError): string =>
-  error._tag === "SchemaError"
+  Predicate.isTagged(error, "SchemaError")
     ? "The coffee shop sent an unexpected response. Try again in a moment."
     : "The coffee shop could not be reached. Check your connection and try again.";
 

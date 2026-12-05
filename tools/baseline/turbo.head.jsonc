@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/turbo/schema.json",
+  "ui": "stream",
+  // Local cache capped well under 1 GB; Turbo evicts the oldest entries once it is exceeded.
+  "cacheMaxSize": "900MB",
+  // `--affected` picks a task only when a changed file matches that task's inputs.
+  "futureFlags": { "affectedUsingTaskInputs": true },

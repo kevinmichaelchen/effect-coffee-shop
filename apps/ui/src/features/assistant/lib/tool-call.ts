@@ -1,9 +1,9 @@
 import { Option, Schema } from "effect";
 
-/** One call in LFM3's XML tool-call format, with arguments still untyped. */
+/** One call in LFM3's XML tool-call format, with arguments still undecoded JSON. */
 interface RawToolCall {
   readonly name: string;
-  readonly arguments: Readonly<Record<string, unknown>>;
+  readonly arguments: Schema.JsonObject;
 }
 
 /** The model's text with its tool calls split out. */
@@ -15,10 +15,10 @@ export interface ParsedReply {
 const callPattern = /<tool_call>\s*<function=([^>\n]+)>([\s\S]*?)<\/function>\s*<\/tool_call>/g;
 const parameterPattern = /<parameter=([^>\n]+)>\n?([\s\S]*?)\n?<\/parameter>/g;
 
-const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
 /** Values other than strings arrive as JSON; anything that is not JSON is a plain string. */
-const parameterValue = (raw: string): unknown => {
+const parameterValue = (raw: string): Schema.Json => {
   const trimmed = raw.trim();
   return Option.getOrElse(decodeJson(trimmed), () => trimmed);
 };

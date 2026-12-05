@@ -1,4 +1,4 @@
-import { Match, Option } from "effect";
+import { Match, Option, Predicate } from "effect";
 import { Alert } from "@effect-coffee-shop/ui-kit/components/alert";
 import { Button } from "@effect-coffee-shop/ui-kit/components/button";
 import { Card, CardContent, CardTitleHeader } from "@effect-coffee-shop/ui-kit/components/card";
@@ -50,7 +50,7 @@ const Failed = (h: H, message: string, retry: Message) =>
     );
 
 const placeholderFor = (model: Model): string =>
-  model.route._tag === "Staff"
+  Predicate.isTagged(model.route, "Staff")
     ? "Try: mark Ada's latte ready"
     : "Try: a large oat latte with an extra shot";
 
@@ -213,7 +213,7 @@ export const AssistantCard = (h: H, model: Model) => {
     CardTitleHeader(
       h,
       "Local AI",
-      model.route._tag === "Staff"
+      Predicate.isTagged(model.route, "Staff")
         ? "Move tickets along by asking. Every change waits for your tap."
         : "Describe your drink and the assistant fills in the order. Sending it waits for your tap.",
     ),
