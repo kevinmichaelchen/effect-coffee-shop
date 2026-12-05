@@ -1,0 +1,47 @@
+amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Builtins.pkl"
+
+// Every check runs here; there is no GitHub CI. The slower a check, the rarer
+// the operation that runs it: commit (format, lint, typecheck), push
+// (`pnpm check`: adds unit tests, builds and Fallow), release (`pnpm
+// check:full`: adds the emulator and Rivet stack tests and Fallow's typed
+// health pass, run by the release skill before tagging).
+// Set up once with `mise install && hk install --mise`.
+
+local fast = new Mapping<String, Step> {
+  ["format"] {
+    check = "pnpm format:check"
+  }
+  ["lint"] {
+    check = "pnpm lint"
+  }
+  ["typecheck"] {
+    check = "pnpm typecheck"
+  }
+  // D2 is banned (AGENTS.md): diagrams are Pele Mermaid sources.
+  ["no-d2"] {
+    glob = "**/*.d2"
+    check = "echo 'D2 is banned in this repository: draw the diagram with Pele (Mermaid) instead, see AGENTS.md.' >&2; exit 1"
+  }
+  ["check-merge-conflict"] = Builtins.check_merge_conflict
+  ["check-added-large-files"] = Builtins.check_added_large_files
+  ["detect-private-key"] = Builtins.detect_private_key
+}
+
+hooks {
+  ["pre-commit"] {
+    // The checks read the working tree as a whole; nothing to stash.
+    stash = "none"
+    steps = fast
+  }
+  ["pre-push"] {
+    steps {
+      ["check"] {
+        check = "pnpm check"
+      }
+    }
+  }
+  ["check"] {
+    steps = fast
+  }
+}

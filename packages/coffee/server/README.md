@@ -25,7 +25,7 @@ Worker combines one of each (`CoffeeWorker.ts`, `CoffeeWorkerRivet.ts`). Backend
 | `/mcp`                                      | MCP tools, generated from the Apis                           |
 
 Tests run the same model on `Domain.InMemory`; see
-[`test/CoffeeApis.test.ts`](./test/CoffeeApis.test.ts) for the Apis and `pnpm run cf:test` for the
+[`test/CoffeeApis.test.ts`](./test/CoffeeApis.test.ts) for the Apis and `pnpm run test:integration` for the
 stack on emulated Durable Objects.
 
 </details>

@@ -52,7 +52,7 @@ model), auth session setup, and Worker routing belong in their owning packages.
 
 ```bash
 pnpm --dir packages/coffee/presentation/mcp lint
-pnpm --dir packages/coffee/presentation/mcp fmt:check
+pnpm --dir packages/coffee/presentation/mcp format:check
 pnpm --dir packages/coffee/presentation/mcp test
 ```
 

@@ -13,8 +13,9 @@
   "scripts": {
     "lint": "effect-tsgo --tsrs-lint oxlint -c ../tooling/oxlint.ui.config.ts --disable-nested-config .",
     "lint:fix": "effect-tsgo --tsrs-lint oxlint -c ../tooling/oxlint.ui.config.ts --disable-nested-config --fix .",
-    "fmt": "oxfmt --write .",
-    "fmt:check": "oxfmt --check ."
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check ."
   },
   "dependencies": {
     "@foldkit/ui": "catalog:",

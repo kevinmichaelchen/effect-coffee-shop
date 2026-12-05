@@ -12,6 +12,13 @@
       "outputs": ["dist/**"],
       "outputLogs": "new-only"
     },
+    "typecheck": {
+      "description": "Whole-program type check of each workspace with tsrs, Effect diagnostics included.",
+      "inputs": ["$TURBO_DEFAULT$", "!README.md"],
+      "outputs": [],
+      "outputLogs": "new-only",
+      "dependsOn": ["^typecheck"]
+    },
     "lint": {
       "description": "Type-check and lint each workspace, including Effect language-service rules, in one analysis.",
       "inputs": ["$TURBO_DEFAULT$", "!README.md"],
@@ -24,13 +31,13 @@
       "cache": false,
       "dependsOn": ["^lint"]
     },
-    "fmt": {
+    "format": {
       "description": "Format workspace files in place.",
       "cache": false,
       "outputs": [],
       "outputLogs": "new-only"
     },
-    "fmt:check": {
+    "format:check": {
       "description": "Verify formatting without modifying files.",
       "inputs": ["$TURBO_DEFAULT$", "!README.md"],
       "outputs": [],
@@ -44,7 +51,7 @@
       "outputLogs": "new-only"
     },
     "test:integration": {
-      "description": "Deploy a stack to Alchemy's local emulation and drive it end to end. Seconds, not milliseconds, so it runs only on release (check:release).",
+      "description": "Deploy a stack to Alchemy's local emulation and drive it end to end. Seconds, not milliseconds, so it runs only on release (check:full).",
       "dependsOn": ["lint"],
       "inputs": ["$TURBO_DEFAULT$", "!README.md"],
       "outputs": [],
@@ -68,19 +75,18 @@
       "persistent": true,
       "interruptible": true
     },
-    "//#fmt:check:root": {
+    "//#format:check:root": {
       "inputs": [
         "package.json",
         ".fallowrc.jsonc",
         "turbo.json",
-        "prek.toml",
         "*.md",
         "docs/**/*.md",
         ".agents/**/*.md"
       ],
       "outputs": []
     },
-    "//#fmt:root": {
+    "//#format:root": {
       "cache": false
     },
     "//#fallow:typed": {

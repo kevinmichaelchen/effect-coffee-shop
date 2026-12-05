@@ -111,8 +111,7 @@ pnpm --dir infra/turbo-cache lint
 
 `infra/turbo-cache` is a workspace (`@effect-coffee-shop/infra-turbo-cache`), so `cache:test` is a
 filtered alias for its `test:integration` task and replays from the cache when neither the deployment
-code nor `packages/turbo-cache` changed. `test:integration` is in `check:release`, so a pushed `v*`
-tag runs it and commits do not.
+code nor `packages/turbo-cache` changed. `test:integration` is in `check:full`, so a release runs it and commits do not.
 
 The unit suite covers authentication, multipart boundaries, interruption and cleanup, storage
 failures, redacted config errors, and S3 operation mapping. The integration suite deploys a real

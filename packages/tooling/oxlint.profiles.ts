@@ -22,7 +22,14 @@ const testFiles = [
 // Local rules for AGENTS.md bans that no published plugin covers.
 const house = { name: "house", specifier: "./oxlint-plugin-house.ts" };
 // Rules vendored from k-mistele/anti-slop; docs/lint-policy.md lists every rule source.
-const antiSlop = { name: "anti-slop", specifier: "./oxlint-plugin-anti-slop.ts" };
+const antiSlopKyle = { name: "anti-slop-kyle", specifier: "./oxlint-plugin-anti-slop.ts" };
+// Dillon Mulroy's anti-slop, a byte-identical copy of event-finder's
+// tools/oxlint/anti-slop shared by every repo on the isomorphic baseline.
+const antiSlop = { name: "anti-slop", specifier: "../../tools/oxlint/anti-slop/index.ts" };
+const antiSlopEffect = {
+  name: "anti-slop-effect",
+  specifier: "../../tools/oxlint/anti-slop/effect/index.ts",
+};
 
 const shared = defineConfig({
   extends: [effectTsgo],
@@ -105,9 +112,9 @@ const shared = defineConfig({
     "house/no-classic-for-loop": "error",
 
     // Kyle Mistele's anti-slop additions (vendored).
-    "anti-slop/max-ternary-depth": ["error", { maxDepth: 2 }],
-    "anti-slop/no-reprovide-ambient-service": "error",
-    "anti-slop/prefer-tagged-error-handling": "error",
+    "anti-slop-kyle/max-ternary-depth": ["error", { maxDepth: 2 }],
+    "anti-slop-kyle/no-reprovide-ambient-service": "error",
+    "anti-slop-kyle/prefer-tagged-error-handling": "error",
 
     // AGENTS.md: no imperative bit-twiddling or counters.
     "no-bitwise": "error",
@@ -148,6 +155,9 @@ const shared = defineConfig({
         // Fixtures decode literals and stored JSON synchronously; a failure is
         // a broken fixture, and an Effect channel would only add noise.
         "effecttsgo/schema-sync": "off",
+        // Miniflare's binding proxies (D1Database and friends) implement the
+        // workers-types classes structurally, never through their constructors.
+        "typescript/no-unsafe-class-instance-assignment": "off",
         "no-restricted-properties": [
           "error",
           {
@@ -237,9 +247,49 @@ const banImports = (files: string, ...patterns: Array<typeof runtimeModules>): O
 export const backend: OxlintConfig = {
   ...shared,
   extends: [...shared.extends, effectStyle.configs.recommended],
-  jsPlugins: [...effectStyle.configs.recommended.jsPlugins, house, antiSlop],
+  jsPlugins: [
+    ...effectStyle.configs.recommended.jsPlugins,
+    house,
+    antiSlopKyle,
+    antiSlop,
+    antiSlopEffect,
+  ],
   rules: {
     ...shared.rules,
+    // Vendored anti-slop replaces the older snapshot that the Effect style
+    // plugin bundles as `effect/*`.
+    "effect/no-chained-type-assertions": "off",
+    "anti-slop/no-chained-type-assertions": "error",
+    "effect/no-known-value-widening": "off",
+    "anti-slop/no-known-value-widening": "error",
+    "effect/no-reflect-apply": "off",
+    "anti-slop/no-reflect-apply": "error",
+    "effect/no-reflect-get": "off",
+    "anti-slop/no-reflect-get": "error",
+    "effect/no-widen-then-assert": "off",
+    "anti-slop/no-widen-then-assert": "error",
+    "effect/require-safety-comment-for-type-assertion": "off",
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "effect/no-conditional-empty-object-spread": "off",
+    "anti-slop/no-conditional-empty-object-spread": "error",
+    "effect/no-module-mocking": "off",
+    "anti-slop/no-module-mocking": "error",
+    "effect/no-object-parameters": "off",
+    "anti-slop/no-object-parameters": "error",
+    "effect/no-runtime-typeof": "off",
+    "anti-slop/no-runtime-typeof": "error",
+    "effect/no-shape-in-symbol-names": "off",
+    "anti-slop/no-shape-in-symbol-names": "error",
+    "effect/no-unknown-parameters": "off",
+    "anti-slop/no-unknown-parameters": "error",
+    "effect/no-unknown-returns": "off",
+    "anti-slop/no-unknown-returns": "error",
+    "effect/no-unknown-type-aliases": "off",
+    "anti-slop/no-unknown-type-aliases": "error",
+    "effect/no-unsafe-dictionary-type": "off",
+    "anti-slop/no-unsafe-dictionary-type": "error",
+    "effect/no-service-constructor-imports": "off",
+    "anti-slop-effect/no-service-constructor-imports": "error",
     "house/mcp-tool-name-snake-case": "error",
     "house/no-boundary-contracts-in-domain": "error",
     "house/no-new-date-in-core": "error",
@@ -274,7 +324,7 @@ export const backend: OxlintConfig = {
       rules: {
         "effect/prefer-option-over-null": "off",
         "effect/prefer-effect-is": "off",
-        "effect/no-runtime-typeof": "off",
+        "anti-slop/no-runtime-typeof": "off",
       },
     },
     {
@@ -290,9 +340,8 @@ export const backend: OxlintConfig = {
 };
 
 // UI packages focus on boundary safety and unsafe TypeScript escape hatches.
-// They take only the type-assertion rules of the Effect style plugin (the ones
-// it adopted from dmmulroy/anti-slop), not its backend service preferences.
-// Its `unknown`-contract rules (no-unknown-parameters/returns,
+// They take only anti-slop's type-assertion rules, not the Effect style
+// plugin's backend service preferences. Anti-slop's `unknown`-contract rules (no-unknown-parameters/returns,
 // no-unsafe-dictionary-type, no-runtime-typeof) stay backend-only: in the UI
 // they fire only on the worker and model-output decoders, where `unknown`
 // input is the boundary. no-module-mocking stays off until the Foldkit tests
@@ -300,15 +349,21 @@ export const backend: OxlintConfig = {
 export const ui: OxlintConfig = {
   ...shared,
   extends: [...shared.extends, foldkit.configs.recommended],
-  jsPlugins: [...effectStyle.configs.recommended.jsPlugins, house, antiSlop],
+  jsPlugins: [
+    ...effectStyle.configs.recommended.jsPlugins,
+    house,
+    antiSlopKyle,
+    antiSlop,
+    antiSlopEffect,
+  ],
   rules: {
     ...shared.rules,
-    "effect/no-chained-type-assertions": "error",
-    "effect/no-known-value-widening": "error",
-    "effect/no-reflect-apply": "error",
-    "effect/no-reflect-get": "error",
-    "effect/no-widen-then-assert": "error",
-    "effect/require-safety-comment-for-type-assertion": "error",
+    "anti-slop/no-chained-type-assertions": "error",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-reflect-apply": "error",
+    "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-widen-then-assert": "error",
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
     // Shipped UI code logs through Effect or not at all; scripts may print.
     "no-console": "error",
     // Stylesheets and polyfills are imported for their side effects.

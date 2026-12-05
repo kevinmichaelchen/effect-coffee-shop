@@ -96,7 +96,7 @@ pnpm --dir packages/coffee/domain lint
 ```
 
 The server's [`CoffeeApis.test.ts`](../server/test/CoffeeApis.test.ts) drives the Apis over the
-in-memory platform. The Alchemy stack test (`pnpm run cf:test`) runs the model on locally emulated
+in-memory platform. The Alchemy stack test (`pnpm run test:integration`) runs the model on locally emulated
 Durable Objects, and `pnpm run rivet:test` runs it on Rivet.
 
 </details>

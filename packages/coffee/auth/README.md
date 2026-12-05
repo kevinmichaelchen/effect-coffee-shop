@@ -79,7 +79,7 @@ checked on every tool invocation; OAuth scope never grants it, and disabled acco
 tools. HTTP clients must support MCP `2026-07-28` and supply its required protocol, method/name
 headers and request metadata.
 
-`pnpm run cf:test` deploys the stack with Alchemy's local Cloudflare emulation and checks that
+`pnpm run test:integration` deploys the stack with Alchemy's local Cloudflare emulation and checks that
 unauthenticated `/mcp` requests receive 401 with OAuth discovery, and that a passkey-signed-in
 customer can place an order through `CustomerApi`.
 
